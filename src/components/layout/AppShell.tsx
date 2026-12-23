@@ -141,15 +141,15 @@ function getNavForRole(roleCode: string): NavItem[] {
   return ROLE_NAV[roleCode] || ROLE_NAV.CANDIDATE;
 }
 
-function getNotificationsRoute(roleCode: string): string {
-  if (roleCode === 'RECRUITER' || roleCode === 'HIRING_MANAGER') return '/recruiter/notifications';
-  return '/candidate/notifications';
+function getNotificationsRoute(_roleCode: string): string {
+  return '/notifications';
 }
 
 function getSettingsRoute(roleCode: string): string {
   if (roleCode === 'RECRUITER' || roleCode === 'HIRING_MANAGER') return '/recruiter/settings';
   if (roleCode === 'ACCOUNT_ADMIN') return '/organisation/settings';
-  return '/candidate/settings';
+  if (roleCode === 'CANDIDATE' || roleCode === 'GIG_WORKER') return '/candidate/settings';
+  return '/settings';
 }
 
 function getProfileRoute(roleCode: string): string {

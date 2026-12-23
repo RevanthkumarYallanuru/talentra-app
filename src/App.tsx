@@ -294,6 +294,28 @@ export default function App() {
               }
             />
 
+            {/* Universal authenticated routes (accessible to every signed-in role) */}
+            <Route
+              path="/notifications"
+              element={
+                <ProtectedRoute>
+                  <AppShell>
+                    <NotificationsPage />
+                  </AppShell>
+                </ProtectedRoute>
+              }
+            />
+            <Route
+              path="/settings"
+              element={
+                <ProtectedRoute>
+                  <AppShell>
+                    <AccountSettingsPage />
+                  </AppShell>
+                </ProtectedRoute>
+              }
+            />
+
             {/* Platform Safeguards & 8-Page Analytics Suite */}
             <Route path="/overview" element={<SafeguardsRouteShell><OverviewDashboardPage /></SafeguardsRouteShell>} />
             <Route path="/entities" element={<SafeguardsRouteShell><EntitiesExplorerPage /></SafeguardsRouteShell>} />

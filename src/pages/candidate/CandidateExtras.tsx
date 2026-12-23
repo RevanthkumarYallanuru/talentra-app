@@ -69,25 +69,51 @@ export function SavedJobsPage() {
 }
 
 // 2. Centralized Notifications Page (Candidate & Recruiter)
-function formatNotificationText(n: any): { title: string; subtitle: string; href: string } {
+function formatNotificationText(n: any, roleCode: string): { title: string; subtitle: string; href: string } {
   const p = n.template_params || {};
+  const isCand = roleCode === 'CANDIDATE' || roleCode === 'GIG_WORKER';
+  const jobsHref =
+    roleCode === 'EMPLOYER' || roleCode === 'HIRING_MANAGER'
+      ? '/employer/jobs'
+      : roleCode === 'ACCOUNT_ADMIN'
+        ? '/organisation/jobs'
+        : roleCode === 'RECRUITER'
+          ? '/recruiter/jobs'
+          : '/jobs';
+  const appsHref = isCand
+    ? '/candidate/applications'
+    : roleCode === 'RECRUITER'
+      ? '/recruiter/pipeline'
+      : roleCode === 'EMPLOYER' || roleCode === 'HIRING_MANAGER'
+        ? '/employer/applications'
+        : '/organisation/applications';
+
   switch (n.template_key) {
     case 'APPLICATION_SUBMITTED':
-      return { title: `Application submitted: ${p.jobTitle || 'Job'}`, subtitle: p.orgName ? `Sent to ${p.orgName}` : 'Your application is now active.', href: '/candidate/applications' };
+      return { title: `Application submitted: ${p.jobTitle || 'Job'}`, subtitle: p.orgName ? `Sent to ${p.orgName}` : 'Your application is now active.', href: appsHref };
+    case 'APPLICATION_STATUS_UPDATED':
+      return { title: `Status updated: ${p.jobTitle || 'Job'} → ${p.statusName || p.status || 'Updated'}`, subtitle: 'View the latest stage on your application.', href: appsHref };
     case 'NEW_APPLICATION_RECEIVED':
-      return { title: `New application received: ${p.jobTitle || 'Job'}`, subtitle: `Application #${p.applicationId || n.source_entity_id}`, href: n.source_entity_id ? `/recruiter/applications/${n.source_entity_id}` : '/recruiter/pipeline' };
+      return { title: `New application received: ${p.jobTitle || 'Job'}`, subtitle: `Application #${p.applicationId || n.source_entity_id}`, href: roleCode === 'RECRUITER' && n.source_entity_id ? `/recruiter/applications/${n.source_entity_id}` : appsHref };
+    case 'NEW_JOB_ASSIGNMENT':
+      return { title: `Assigned to job: ${p.jobTitle || `Job #${p.jobId || n.source_entity_id}`}`, subtitle: 'Open Jobs to review applicants and manage the pipeline.', href: jobsHref };
+    case 'OFFER_ISSUED':
+      return { title: `Offer issued: ${p.jobTitle || 'Job'}`, subtitle: p.offeredSalary ? `Offer amount: $${Number(p.offeredSalary).toLocaleString()}` : 'Review your offer details.', href: isCand ? '/candidate/offers' : appsHref };
+    case 'ORG_EMPLOYEE_ASSIGNED':
+      return { title: `Role assigned: ${p.roleCode || 'Team member'}`, subtitle: p.orgName ? `Organisation: ${p.orgName}` : 'Your workspace access has been updated.', href: '/' };
     case 'INTERVIEW_SCHEDULED':
-      return { title: `Interview scheduled: ${p.jobTitle || 'Job'}`, subtitle: p.scheduledAt ? `Scheduled for ${new Date(p.scheduledAt).toLocaleString()}` : 'Check Interviews for details.', href: '/candidate/interviews' };
+      return { title: `Interview scheduled: ${p.jobTitle || 'Job'}`, subtitle: p.scheduledAt ? `Scheduled for ${new Date(p.scheduledAt).toLocaleString()}` : 'Check Interviews for details.', href: isCand ? '/candidate/interviews' : roleCode === 'RECRUITER' ? '/recruiter/interviews' : '/employer/interviews' };
     case 'INTERVIEW_RESCHEDULED':
-      return { title: `Interview rescheduled: ${p.jobTitle || 'Job'}`, subtitle: 'Updated interview timing is available.', href: '/candidate/interviews' };
+      return { title: `Interview rescheduled: ${p.jobTitle || 'Job'}`, subtitle: 'Updated interview timing is available.', href: isCand ? '/candidate/interviews' : roleCode === 'RECRUITER' ? '/recruiter/interviews' : '/employer/interviews' };
     case 'INTERVIEW_CANCELLED':
-      return { title: `Interview cancelled: ${p.jobTitle || 'Job'}`, subtitle: 'Contact your recruiter for updates.', href: '/candidate/interviews' };
+      return { title: `Interview cancelled: ${p.jobTitle || 'Job'}`, subtitle: 'Contact your recruiter for updates.', href: isCand ? '/candidate/interviews' : roleCode === 'RECRUITER' ? '/recruiter/interviews' : '/employer/interviews' };
     default:
-      return { title: n.template_key.replaceAll('_', ' '), subtitle: 'Workflow notification update', href: '/' };
+      return { title: n.template_key.replaceAll('_', ' '), subtitle: 'Workflow notification update', href: '/notifications' };
   }
 }
 
 export function NotificationsPage() {
+  const { user } = useAuth();
   const qc = useQueryClient();
   const { data, isLoading, error, refetch } = useQuery({
     queryKey: ['notifications-list'],
@@ -134,7 +160,7 @@ export function NotificationsPage() {
       ) : (
         <div className="bg-white border border-[#E5E7EB] rounded-lg divide-y divide-[#E5E7EB]">
           {rows.map((n) => {
-            const meta = formatNotificationText(n);
+            const meta = formatNotificationText(n, user?.roleCode || '');
             return (
               <div key={n.id} className={`p-4 flex items-start justify-between gap-4 ${!n.is_read ? 'bg-[#315C75]/[0.03]' : ''}`}>
                 <div className="space-y-0.5 min-w-0">
@@ -312,7 +338,7 @@ export function CandidateDashboardRedesign() {
             ) : (
               <ul className="space-y-2.5 text-xs">
                 {d.recentNotifications.map((n: any) => {
-                  const meta = formatNotificationText(n);
+                  const meta = formatNotificationText(n, 'CANDIDATE');
                   return (
                     <li key={n.id} className="border-b border-[#E5E7EB] pb-2 last:border-0">
                       <div className="font-medium text-[#20252D]">{meta.title}</div>
