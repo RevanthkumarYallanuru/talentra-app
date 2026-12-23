@@ -3,7 +3,7 @@ import { Link, useParams } from 'react-router-dom';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { ArrowLeft, Download, Calendar, MessageSquareLock, Award, GraduationCap, Briefcase, CheckCircle2 } from 'lucide-react';
 import { apiRequest } from '../../lib/api';
-import { PageHeader, StatusBadge, LoadingSkeleton, ErrorState } from '../../components/ui/primitives';
+import { PageHeader, StatusBadge, LoadingSkeleton, ErrorState, FormField } from '../../components/ui/primitives';
 
 export function RecruiterApplicantPage() {
   const { id } = useParams();
@@ -156,33 +156,52 @@ export function RecruiterApplicantPage() {
                       <span className="font-semibold text-[#20252D]">Confidential Feedback:</span> Rating {iv.feedback[0].rating}/5 · {iv.feedback[0].strengths || '—'}
                     </div>
                   )}
-                  <div className="grid grid-cols-1 sm:grid-cols-3 gap-2 pt-2">
-                    <select value={fb.recommendationId} onChange={(e) => setFbForm({ ...fbForm, [iv.id]: { ...fb, recommendationId: Number(e.target.value) } })} className="px-2 py-1 border border-[#E5E7EB] rounded bg-white">
-                      <option value={1}>Strong Hire</option>
-                      <option value={2}>Hire</option>
-                      <option value={3}>No Hire</option>
-                    </select>
-                    <input value={fb.strengths} onChange={(e) => setFbForm({ ...fbForm, [iv.id]: { ...fb, strengths: e.target.value } })} placeholder="Strengths (confidential)" className="px-2 py-1 border border-[#E5E7EB] rounded bg-white" />
-                    <button onClick={() => submitFb.mutate(iv.id)} className="px-2 py-1 rounded bg-[#527F83] text-white font-medium">Save Feedback</button>
+                  <div className="grid grid-cols-1 sm:grid-cols-3 gap-2 pt-2 items-end">
+                    <FormField label="Recommendation" htmlFor={`iv-rec-${iv.id}`}>
+                      <select id={`iv-rec-${iv.id}`} value={fb.recommendationId} onChange={(e) => setFbForm({ ...fbForm, [iv.id]: { ...fb, recommendationId: Number(e.target.value) } })} className="w-full px-2 py-1.5 border border-[#E5E7EB] rounded bg-white text-[#20252D]">
+                        <option value={1}>Strong Hire</option>
+                        <option value={2}>Hire</option>
+                        <option value={3}>No Hire</option>
+                      </select>
+                    </FormField>
+                    <FormField label="Strengths (Confidential)" htmlFor={`iv-str-${iv.id}`}>
+                      <input id={`iv-str-${iv.id}`} value={fb.strengths} onChange={(e) => setFbForm({ ...fbForm, [iv.id]: { ...fb, strengths: e.target.value } })} placeholder="Key strengths observed..." className="w-full px-2 py-1.5 border border-[#E5E7EB] rounded bg-white text-[#20252D]" />
+                    </FormField>
+                    <button onClick={() => submitFb.mutate(iv.id)} className="px-2 py-1.5 rounded bg-[#527F83] text-white font-medium h-[30px]">Save Feedback</button>
                   </div>
                 </div>
               );
             })}
 
-            <div className="pt-3 border-t border-[#E5E7EB] space-y-2.5 text-xs">
+            <div className="pt-3 border-t border-[#E5E7EB] space-y-3 text-xs">
               <div className="font-semibold text-[#20252D]">Schedule New Interview</div>
-              <div className="grid grid-cols-1 sm:grid-cols-3 gap-2">
-                <select value={ivForm.interviewRoundId} onChange={(e) => setIvForm({ ...ivForm, interviewRoundId: Number(e.target.value) })} className="px-2.5 py-1.5 border border-[#E5E7EB] rounded bg-white">
-                  <option value={1}>Screening</option><option value={2}>Technical</option><option value={3}>Managerial</option><option value={4}>HR</option>
-                </select>
-                <select value={ivForm.interviewModeId} onChange={(e) => setIvForm({ ...ivForm, interviewModeId: Number(e.target.value) })} className="px-2.5 py-1.5 border border-[#E5E7EB] rounded bg-white">
-                  <option value={1}>Video</option><option value={2}>In Person</option><option value={3}>Phone</option>
-                </select>
-                <input type="datetime-local" value={ivForm.scheduledAt} onChange={(e) => setIvForm({ ...ivForm, scheduledAt: e.target.value })} className="px-2.5 py-1.5 border border-[#E5E7EB] rounded bg-white" />
+              <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+                <FormField label="Interview Round" htmlFor="iv-round">
+                  <select id="iv-round" value={ivForm.interviewRoundId} onChange={(e) => setIvForm({ ...ivForm, interviewRoundId: Number(e.target.value) })} className="w-full px-2.5 py-1.5 border border-[#E5E7EB] rounded bg-white text-[#20252D]">
+                    <option value={1}>Screening</option><option value={2}>Technical</option><option value={3}>Managerial</option><option value={4}>HR</option>
+                  </select>
+                </FormField>
+                <FormField label="Mode" htmlFor="iv-mode">
+                  <select id="iv-mode" value={ivForm.interviewModeId} onChange={(e) => setIvForm({ ...ivForm, interviewModeId: Number(e.target.value) })} className="w-full px-2.5 py-1.5 border border-[#E5E7EB] rounded bg-white text-[#20252D]">
+                    <option value={1}>Video</option><option value={2}>In Person</option><option value={3}>Phone</option>
+                  </select>
+                </FormField>
+                <FormField label="Date & Time" htmlFor="iv-date" required>
+                  <input id="iv-date" type="datetime-local" value={ivForm.scheduledAt} onChange={(e) => setIvForm({ ...ivForm, scheduledAt: e.target.value })} className="w-full px-2.5 py-1.5 border border-[#E5E7EB] rounded bg-white text-[#20252D]" />
+                </FormField>
               </div>
-              <input value={ivForm.meetingLinkOrLoc} onChange={(e) => setIvForm({ ...ivForm, meetingLinkOrLoc: e.target.value })} placeholder="Meeting link or physical location" className="w-full px-2.5 py-1.5 border border-[#E5E7EB] rounded bg-white" />
-              <input value={ivForm.instructions} onChange={(e) => setIvForm({ ...ivForm, instructions: e.target.value })} placeholder="Candidate instructions..." className="w-full px-2.5 py-1.5 border border-[#E5E7EB] rounded bg-white" />
-              <button onClick={() => scheduleIv.mutate()} className="px-4 py-2 rounded-md bg-[#315C75] text-white font-medium">Schedule & Notify Candidate</button>
+              <FormField label="Meeting Link or Location" htmlFor="iv-loc" hint="Video call URL for online interviews, or office address for in-person.">
+                <input id="iv-loc" value={ivForm.meetingLinkOrLoc} onChange={(e) => setIvForm({ ...ivForm, meetingLinkOrLoc: e.target.value })} placeholder="e.g., https://meet.google.com/abc-defg-hij" className="w-full px-2.5 py-1.5 border border-[#E5E7EB] rounded bg-white text-[#20252D]" />
+              </FormField>
+              <FormField label="Candidate Instructions" htmlFor="iv-inst" hint="Optional prep tips or documents to bring.">
+                <input id="iv-inst" value={ivForm.instructions} onChange={(e) => setIvForm({ ...ivForm, instructions: e.target.value })} placeholder="e.g., Please join 5 minutes early with photo ID" className="w-full px-2.5 py-1.5 border border-[#E5E7EB] rounded bg-white text-[#20252D]" />
+              </FormField>
+              <div className="flex flex-wrap items-center gap-3">
+                <button onClick={() => scheduleIv.mutate()} disabled={!ivForm.scheduledAt || scheduleIv.isPending} className="px-4 py-2 rounded-md bg-[#315C75] text-white font-medium disabled:opacity-50 disabled:cursor-not-allowed">
+                  {scheduleIv.isPending ? 'Scheduling...' : 'Schedule & Notify Candidate'}
+                </button>
+                {!ivForm.scheduledAt && <span className="text-[11px] text-[#B7791F]">Select a date and time to schedule.</span>}
+              </div>
             </div>
           </div>
         </div>
@@ -194,8 +213,13 @@ export function RecruiterApplicantPage() {
               <MessageSquareLock className="w-4 h-4 text-[#B7791F]" /> Internal Notes (Confidential)
             </h2>
             <p className="text-[11px] text-[#667085]">Never exposed to candidates.</p>
-            <textarea value={noteBody} onChange={(e) => setNoteBody(e.target.value)} rows={2} placeholder="Add private evaluation note..." className="w-full px-2.5 py-1.5 border border-[#E5E7EB] rounded text-xs" />
-            <button onClick={() => addNote.mutate()} disabled={noteBody.trim().length < 2} className="px-3 py-1.5 rounded bg-[#315C75] text-white text-xs font-medium disabled:opacity-50">Add Note</button>
+            <FormField label="Private Evaluation Note" htmlFor="internal-note-body">
+              <textarea id="internal-note-body" value={noteBody} onChange={(e) => setNoteBody(e.target.value)} rows={2} placeholder="Add private evaluation note..." className="w-full px-2.5 py-1.5 border border-[#E5E7EB] rounded text-xs text-[#20252D]" />
+            </FormField>
+            <div className="flex flex-wrap items-center gap-2">
+              <button onClick={() => addNote.mutate()} disabled={noteBody.trim().length < 2} className="px-3 py-1.5 rounded bg-[#315C75] text-white text-xs font-medium disabled:opacity-50 disabled:cursor-not-allowed">Add Note</button>
+              {noteBody.trim().length < 2 && <span className="text-[11px] text-[#667085]">Enter at least 2 characters to save a note.</span>}
+            </div>
             <div className="space-y-2 pt-2 border-t border-[#E5E7EB]">
               {d.internalNotes.map((n: any) => (
                 <div key={n.id} className="text-xs bg-[#F7F8FA] p-2.5 rounded border border-[#E5E7EB]">

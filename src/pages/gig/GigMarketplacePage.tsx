@@ -2,8 +2,9 @@ import { useState } from 'react';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { Briefcase, Plus, Search, Wallet, CheckCircle2, XCircle, Send } from 'lucide-react';
 import { apiRequest } from '../../lib/api';
+import { useDebouncedValue } from '../../lib/useDebouncedValue';
 import { useAuth } from '../../context/AuthContext';
-import { PageHeader, KPIStatCard, StatusBadge, LoadingSkeleton, ErrorState, EmptyState, PaginationBar } from '../../components/ui/primitives';
+import { PageHeader, KPIStatCard, StatusBadge, LoadingSkeleton, ErrorState, EmptyState, PaginationBar, FormField } from '../../components/ui/primitives';
 
 type GigTab = 'explore' | 'my-work' | 'proposals' | 'assignments' | 'wallet';
 
@@ -18,6 +19,7 @@ export function GigMarketplacePage() {
 
   const [tab, setTab] = useState<GigTab>('explore');
   const [search, setSearch] = useState('');
+  const debouncedSearch = useDebouncedValue(search, 300);
   const [categoryId, setCategoryId] = useState('');
   const [page, setPage] = useState(1);
   const [showCreate, setShowCreate] = useState(false);
@@ -52,10 +54,10 @@ export function GigMarketplacePage() {
   });
 
   const { data: gigsData, isLoading, error, refetch } = useQuery({
-    queryKey: ['gigs-list', search, categoryId, page],
+    queryKey: ['gigs-list', debouncedSearch, categoryId, page],
     queryFn: () => {
       const qs = new URLSearchParams({ page: String(page), limit: '12' });
-      if (search.trim()) qs.set('q', search.trim());
+      if (debouncedSearch.trim()) qs.set('q', debouncedSearch.trim());
       if (categoryId) qs.set('categoryId', categoryId);
       return apiRequest<{ rows: any[]; pagination: any }>(`/gigs?${qs.toString()}`);
     },
@@ -182,31 +184,63 @@ export function GigMarketplacePage() {
       </div>
 
       {/* Create Gig Modal Form */}
-      {showCreate && isOrgAdmin && (
-        <div className="bg-white border border-[#E5E7EB] rounded-lg p-5 space-y-3 text-xs">
-          <div className="font-semibold text-sm text-[#20252D]">Publish New Gig Requirement</div>
-          <input value={gigForm.title} onChange={(e) => setGigForm({ ...gigForm, title: e.target.value })} placeholder="Gig title" className="w-full px-3 py-2 border border-[#E5E7EB] rounded-md" />
-          <textarea value={gigForm.description} onChange={(e) => setGigForm({ ...gigForm, description: e.target.value })} rows={3} placeholder="Scope, deliverables, and required skills..." className="w-full px-3 py-2 border border-[#E5E7EB] rounded-md" />
-          <div className="grid grid-cols-1 sm:grid-cols-4 gap-2">
-            <select value={gigForm.gigCategoryId} onChange={(e) => setGigForm({ ...gigForm, gigCategoryId: Number(e.target.value) })} className="px-3 py-2 border border-[#E5E7EB] rounded-md bg-white">
-              {(lookups?.data?.categories || []).map((c: any) => <option key={c.id} value={c.id}>{c.name}</option>)}
-            </select>
-            <select value={gigForm.gigPricingTypeId} onChange={(e) => setGigForm({ ...gigForm, gigPricingTypeId: Number(e.target.value) })} className="px-3 py-2 border border-[#E5E7EB] rounded-md bg-white">
-              {(lookups?.data?.pricingTypes || []).map((p: any) => <option key={p.id} value={p.id}>{p.code}</option>)}
-            </select>
-            {gigForm.gigPricingTypeId === 1 ? (
-              <input type="number" value={gigForm.fixedPriceAmount} onChange={(e) => setGigForm({ ...gigForm, fixedPriceAmount: e.target.value })} placeholder="Fixed Budget (USD)" className="px-3 py-2 border border-[#E5E7EB] rounded-md" />
-            ) : (
-              <input type="number" value={gigForm.rateAmount} onChange={(e) => setGigForm({ ...gigForm, rateAmount: e.target.value })} placeholder="Rate (USD)" className="px-3 py-2 border border-[#E5E7EB] rounded-md" />
-            )}
-            <input type="number" min={1} max={20} value={gigForm.requiredWorkerCount} onChange={(e) => setGigForm({ ...gigForm, requiredWorkerCount: Number(e.target.value) })} placeholder="Workers Needed" className="px-3 py-2 border border-[#E5E7EB] rounded-md" />
+      {showCreate && isOrgAdmin && (() => {
+        const titleOk = gigForm.title.trim().length > 0;
+        const descLen = gigForm.description.trim().length;
+        const descOk = descLen >= 10;
+        return (
+          <div className="bg-white border border-[#E5E7EB] rounded-lg p-5 space-y-4 text-xs">
+            <div className="border-b border-[#F1F3F5] pb-2">
+              <div className="font-semibold text-sm text-[#20252D]">Publish New Gig Requirement</div>
+              <p className="text-[11px] text-[#667085] mt-0.5">Provide clear scope and budget so gig workers can submit accurate proposals.</p>
+            </div>
+            <FormField label="Gig Title" htmlFor="gig-title" required>
+              <input id="gig-title" value={gigForm.title} onChange={(e) => setGigForm({ ...gigForm, title: e.target.value })} placeholder="e.g., Build React Dashboard Export Feature" className="w-full px-3 py-2 border border-[#E5E7EB] rounded-md text-[#20252D]" />
+            </FormField>
+            <FormField
+              label="Scope & Deliverables"
+              htmlFor="gig-desc"
+              required
+              rightLabel={<span className={`text-[11px] font-medium tabular-nums ${descOk ? 'text-[#23845B]' : 'text-[#B7791F]'}`}>{descLen} / 10 min chars</span>}
+            >
+              <textarea id="gig-desc" value={gigForm.description} onChange={(e) => setGigForm({ ...gigForm, description: e.target.value })} rows={3} placeholder="Scope, deliverables, and required skills..." className="w-full px-3 py-2 border border-[#E5E7EB] rounded-md text-[#20252D]" />
+            </FormField>
+            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
+              <FormField label="Category" htmlFor="gig-category">
+                <select id="gig-category" value={gigForm.gigCategoryId} onChange={(e) => setGigForm({ ...gigForm, gigCategoryId: Number(e.target.value) })} className="w-full px-3 py-2 border border-[#E5E7EB] rounded-md bg-white text-[#20252D]">
+                  {(lookups?.data?.categories || []).map((c: any) => <option key={c.id} value={c.id}>{c.name}</option>)}
+                </select>
+              </FormField>
+              <FormField label="Pricing Model" htmlFor="gig-pricing">
+                <select id="gig-pricing" value={gigForm.gigPricingTypeId} onChange={(e) => setGigForm({ ...gigForm, gigPricingTypeId: Number(e.target.value) })} className="w-full px-3 py-2 border border-[#E5E7EB] rounded-md bg-white text-[#20252D]">
+                  {(lookups?.data?.pricingTypes || []).map((p: any) => <option key={p.id} value={p.id}>{p.code}</option>)}
+                </select>
+              </FormField>
+              {gigForm.gigPricingTypeId === 1 ? (
+                <FormField label="Fixed Budget (USD)" htmlFor="gig-budget">
+                  <input id="gig-budget" type="number" min={0} value={gigForm.fixedPriceAmount} onChange={(e) => setGigForm({ ...gigForm, fixedPriceAmount: e.target.value })} placeholder="e.g., 1500" className="w-full px-3 py-2 border border-[#E5E7EB] rounded-md text-[#20252D]" />
+                </FormField>
+              ) : (
+                <FormField label="Rate (USD)" htmlFor="gig-rate">
+                  <input id="gig-rate" type="number" min={0} value={gigForm.rateAmount} onChange={(e) => setGigForm({ ...gigForm, rateAmount: e.target.value })} placeholder="e.g., 50" className="w-full px-3 py-2 border border-[#E5E7EB] rounded-md text-[#20252D]" />
+                </FormField>
+              )}
+              <FormField label="Workers Needed" htmlFor="gig-workers" hint="Between 1 and 20">
+                <input id="gig-workers" type="number" min={1} max={20} value={gigForm.requiredWorkerCount} onChange={(e) => setGigForm({ ...gigForm, requiredWorkerCount: Number(e.target.value) })} className="w-full px-3 py-2 border border-[#E5E7EB] rounded-md text-[#20252D]" />
+              </FormField>
+            </div>
+            <div className="flex flex-wrap items-center gap-3">
+              <button onClick={() => createGig.mutate()} disabled={!titleOk || !descOk} className="px-4 py-2 rounded-md bg-[#315C75] text-white font-medium disabled:opacity-50 disabled:cursor-not-allowed">Publish Gig</button>
+              <button onClick={() => setShowCreate(false)} className="px-4 py-2 rounded-md border border-[#E5E7EB]">Cancel</button>
+              {(!titleOk || !descOk) && (
+                <span className="text-[11px] text-[#B7791F]">
+                  {!titleOk && !descOk ? 'Enter a title and at least 10 characters in Scope & Deliverables.' : !titleOk ? 'Enter a gig title to publish.' : `Add ${10 - descLen} more character${10 - descLen === 1 ? '' : 's'} to Scope & Deliverables.`}
+                </span>
+              )}
+            </div>
           </div>
-          <div className="flex gap-2">
-            <button onClick={() => createGig.mutate()} disabled={!gigForm.title || gigForm.description.length < 10} className="px-4 py-2 rounded-md bg-[#315C75] text-white font-medium disabled:opacity-50">Publish Gig</button>
-            <button onClick={() => setShowCreate(false)} className="px-4 py-2 rounded-md border border-[#E5E7EB]">Cancel</button>
-          </div>
-        </div>
-      )}
+        );
+      })()}
 
       {/* EXPLORE TAB */}
       {tab === 'explore' && (
@@ -214,12 +248,24 @@ export function GigMarketplacePage() {
           <div className="flex flex-wrap gap-2">
             <div className="relative flex-1 max-w-sm">
               <Search className="w-4 h-4 text-[#98A2B3] absolute left-3 top-2.5" />
-              <input value={search} onChange={(e) => { setSearch(e.target.value); setPage(1); }} placeholder="Search gigs..." className="w-full pl-9 pr-3 py-2 text-xs bg-white border border-[#E5E7EB] rounded-md" />
+              <input value={search} onChange={(e) => { setSearch(e.target.value); setPage(1); }} aria-label="Search gigs" placeholder="Search gigs..." className="w-full pl-9 pr-3 py-2 text-xs bg-white border border-[#E5E7EB] rounded-md" />
             </div>
-            <select value={categoryId} onChange={(e) => { setCategoryId(e.target.value); setPage(1); }} className="px-3 py-2 text-xs bg-white border border-[#E5E7EB] rounded-md">
+            <select value={categoryId} onChange={(e) => { setCategoryId(e.target.value); setPage(1); }} aria-label="Filter gigs by category" className="px-3 py-2 text-xs bg-white border border-[#E5E7EB] rounded-md">
               <option value="">All Categories</option>
               {(lookups?.data?.categories || []).map((c: any) => <option key={c.id} value={c.id}>{c.name}</option>)}
             </select>
+            {(search.trim() || categoryId) && (
+              <button
+                onClick={() => {
+                  setSearch('');
+                  setCategoryId('');
+                  setPage(1);
+                }}
+                className="px-3 py-2 text-xs font-medium text-[#667085] bg-white border border-[#E5E7EB] rounded-md hover:bg-[#F7F8FA]"
+              >
+                Clear Filters
+              </button>
+            )}
           </div>
 
           {isLoading && <LoadingSkeleton rows={4} />}
@@ -252,9 +298,13 @@ export function GigMarketplacePage() {
 
                       {isWorker && g.status_code === 'OPEN' && (
                         applyingId === g.id ? (
-                          <div className="space-y-2 pt-1 text-xs">
-                            <input type="number" value={proposedRate} onChange={(e) => setProposedRate(e.target.value)} placeholder="Proposed rate (optional)" className="w-full px-2.5 py-1.5 border border-[#E5E7EB] rounded" />
-                            <textarea value={coverNote} onChange={(e) => setCoverNote(e.target.value)} rows={2} placeholder="Brief proposal note..." className="w-full px-2.5 py-1.5 border border-[#E5E7EB] rounded" />
+                          <div className="space-y-2 pt-2 border-t border-[#F1F3F5] text-xs">
+                            <FormField label="Proposed Rate (USD, optional)" htmlFor={`gig-prop-rate-${g.id}`}>
+                              <input id={`gig-prop-rate-${g.id}`} type="number" min={0} value={proposedRate} onChange={(e) => setProposedRate(e.target.value)} placeholder="Leave blank to accept listed rate" className="w-full px-2.5 py-1.5 border border-[#E5E7EB] rounded text-[#20252D]" />
+                            </FormField>
+                            <FormField label="Proposal Note" htmlFor={`gig-prop-note-${g.id}`}>
+                              <textarea id={`gig-prop-note-${g.id}`} value={coverNote} onChange={(e) => setCoverNote(e.target.value)} rows={2} placeholder="Briefly describe your experience and approach..." className="w-full px-2.5 py-1.5 border border-[#E5E7EB] rounded text-[#20252D]" />
+                            </FormField>
                             <div className="flex gap-2">
                               <button onClick={() => submitProposal.mutate(g.id)} className="flex-1 inline-flex items-center justify-center gap-1 py-1.5 rounded bg-[#315C75] text-white font-medium"><Send className="w-3 h-3" /> Submit</button>
                               <button onClick={() => setApplyingId(null)} className="px-2.5 py-1.5 rounded border border-[#E5E7EB]">Cancel</button>

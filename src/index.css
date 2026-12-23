@@ -1,12 +1,12 @@
 @import "tailwindcss";
 
 @theme {
-  --color-app-bg: #F7F8FA;
+  --color-app-bg: #f8fafc;
   --color-surface: #FFFFFF;
   --color-surface-alt: #F1F3F5;
   --color-ink: #20252D;
-  --color-ink-secondary: #667085;
-  --color-ink-muted: #98A2B3;
+  --color-ink-secondary: #475467;
+  --color-ink-muted: #667085;
   --color-brand: #315C75;
   --color-brand-hover: #274B60;
   --color-brand-secondary: #527F83;
@@ -22,13 +22,53 @@
     scroll-behavior: smooth;
     -webkit-font-smoothing: antialiased;
     -moz-osx-font-smoothing: grayscale;
+    overflow-x: hidden;
   }
 
   body {
     font-family: 'Inter', -apple-system, BlinkMacSystemFont, sans-serif;
-    background-color: #F7F8FA;
+    background-color: #f8fafc;
     color: #20252D;
+    overflow-x: hidden;
   }
+
+  html.dark body {
+    background-color: #09090b;
+    color: #fafafa;
+  }
+
+  button:focus-visible,
+  a:focus-visible,
+  input:focus-visible,
+  select:focus-visible,
+  textarea:focus-visible {
+    outline: 2px solid #315C75;
+    outline-offset: 2px;
+  }
+}
+
+/* Obsidian Dark Mode surface overrides for WCAG >= 4.5:1 contrast */
+html.dark .bg-white { background-color: #18181b; }
+html.dark .bg-\[\#F7F8FA\],
+html.dark .bg-\[\#f8fafc\] { background-color: #09090b; }
+html.dark .bg-\[\#F1F3F5\] { background-color: #27272a; }
+html.dark .border-\[\#E5E7EB\],
+html.dark .border-\[\#F1F3F5\] { border-color: #27272a; }
+html.dark .divide-\[\#E5E7EB\] > :not(:first-child) { border-color: #27272a; }
+html.dark .text-\[\#20252D\],
+html.dark .text-\[\#344054\] { color: #fafafa; }
+html.dark .text-\[\#667085\],
+html.dark .text-\[\#475467\] { color: #a1a1aa; }
+html.dark .text-\[\#98A2B3\] { color: #a1a1aa; }
+html.dark .text-\[\#315C75\] { color: #7dd3fc; }
+html.dark .hover\:bg-\[\#F7F8FA\]:hover,
+html.dark .hover\:bg-\[\#F1F3F5\]:hover { background-color: #27272a; }
+html.dark input,
+html.dark select,
+html.dark textarea {
+  background-color: #09090b;
+  color: #fafafa;
+  border-color: #3f3f46;
 }
 
 .portal-grid-bg {

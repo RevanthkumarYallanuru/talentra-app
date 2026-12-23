@@ -51,6 +51,9 @@ const ROLE_NAV: Record<string, NavItem[]> = {
     { to: '/super-admin/subscriptions', label: 'Subscriptions', icon: CreditCard },
     { to: '/super-admin/gigs', label: 'Gig Marketplace', icon: Layers },
     { to: '/super-admin/security', label: 'Security', icon: ShieldCheck },
+    { to: '/governance', label: 'Governance', icon: ShieldCheck },
+    { to: '/benchmarks', label: 'Safeguards', icon: Activity },
+    { to: '/scorecard', label: 'Scorecard', icon: ClipboardCheck },
     { to: '/super-admin/audit-logs', label: 'Audit Logs', icon: FileText },
   ],
   ADMIN: [
@@ -58,6 +61,9 @@ const ROLE_NAV: Record<string, NavItem[]> = {
     { to: '/admin/users', label: 'Users', icon: Users },
     { to: '/admin/approvals', label: 'Approvals', icon: ClipboardCheck },
     { to: '/admin/operations', label: 'Operations', icon: Activity },
+    { to: '/governance', label: 'Governance', icon: ShieldCheck },
+    { to: '/benchmarks', label: 'Safeguards', icon: Activity },
+    { to: '/scorecard', label: 'Scorecard', icon: ClipboardCheck },
     { to: '/admin/analytics', label: 'Analytics', icon: BarChart3 },
   ],
   CANDIDATE: [
@@ -67,16 +73,34 @@ const ROLE_NAV: Record<string, NavItem[]> = {
     { to: '/candidate/saved-jobs', label: 'Saved Jobs', icon: Bookmark },
     { to: '/candidate/gigs', label: 'Gig Marketplace', icon: Layers },
     { to: '/candidate/applications', label: 'My Applications', icon: FileText },
+    { to: '/candidate/offers', label: 'My Offers', icon: Award },
     { to: '/candidate/interviews', label: 'Interviews', icon: Calendar },
     { to: '/candidate/notifications', label: 'Notifications', icon: Bell },
     { to: '/candidate/skills', label: 'Skills', icon: Award },
     { to: '/candidate/learning', label: 'Learning', icon: BookOpen },
+    { to: '/candidate/privacy', label: 'Privacy & Blocks', icon: ShieldCheck },
     { to: '/candidate/settings', label: 'Account Settings', icon: Settings },
+  ],
+  EMPLOYER: [
+    { to: '/employer/dashboard', label: 'Dashboard', icon: LayoutDashboard },
+    { to: '/employer/jobs', label: 'Jobs', icon: Briefcase },
+    { to: '/employer/sourcing', label: 'Sourcing & Consultants', icon: Send },
+    { to: '/employer/applications', label: 'Applications', icon: FileText },
+    { to: '/employer/interviews', label: 'Interviews', icon: Calendar },
+    { to: '/employer/organisation', label: 'Organisation', icon: Building2 },
+    { to: '/employer/analytics', label: 'Analytics', icon: BarChart3 },
+  ],
+  PLACEMENT_OFFICER: [
+    { to: '/tpo/dashboard', label: 'Dashboard', icon: LayoutDashboard },
+    { to: '/tpo/drives', label: 'Campus Drives', icon: Briefcase },
+    { to: '/tpo/interviews', label: 'Interviews', icon: Calendar },
+    { to: '/tpo/analytics', label: 'Placement Stats', icon: BarChart3 },
   ],
   ACCOUNT_ADMIN: [
     { to: '/organisation/dashboard', label: 'Dashboard', icon: LayoutDashboard },
     { to: '/organisation/profile', label: 'Organisation', icon: Building2 },
     { to: '/organisation/employees', label: 'Employees', icon: Users },
+    { to: '/organisation/seats', label: 'Seats & Licences', icon: CreditCard },
     { to: '/organisation/recruiters', label: 'Recruiters', icon: UserCheck },
     { to: '/organisation/jobs', label: 'Jobs', icon: Briefcase },
     { to: '/organisation/gigs', label: 'Gig Marketplace', icon: Layers },
@@ -98,6 +122,7 @@ const ROLE_NAV: Record<string, NavItem[]> = {
   CONSULTANT: [
     { to: '/consultant/dashboard', label: 'Dashboard', icon: LayoutDashboard },
     { to: '/consultant/profile', label: 'Consultancy', icon: Briefcase },
+    { to: '/consultant/openness', label: 'Openness Profile', icon: Settings },
     { to: '/consultant/clients', label: 'Clients', icon: Building2 },
     { to: '/consultant/requirements', label: 'Requirements', icon: FileText },
     { to: '/consultant/candidates', label: 'Candidates', icon: Users },
@@ -108,10 +133,10 @@ const ROLE_NAV: Record<string, NavItem[]> = {
 };
 
 function getNavForRole(roleCode: string): NavItem[] {
-  if (roleCode === 'SUPPORT' || roleCode === 'AUDITOR' || roleCode === 'ANALYST') {
+  if (roleCode === 'ADMIN' || roleCode === 'SUPPORT' || roleCode === 'AUDITOR' || roleCode === 'ANALYST') {
     return ROLE_NAV.ADMIN;
   }
-  if (roleCode === 'HIRING_MANAGER') return ROLE_NAV.RECRUITER;
+  if (roleCode === 'HIRING_MANAGER') return ROLE_NAV.EMPLOYER;
   if (roleCode === 'GIG_WORKER') return ROLE_NAV.CANDIDATE;
   return ROLE_NAV[roleCode] || ROLE_NAV.CANDIDATE;
 }
@@ -292,10 +317,10 @@ export function AppShell({ children }: { children: React.ReactNode }) {
               <Link to={homeRoute} className="hover:text-[#315C75] font-medium shrink-0">
                 {user ? getRoleDisplayLabel(user.roleCode) : 'Workspace'}
               </Link>
-              {segments.slice(1).map((seg, i) => (
+              {(segments.length === 1 ? segments : segments.slice(1)).map((seg, i, arr) => (
                 <React.Fragment key={`${seg}-${i}`}>
                   <ChevronRight className="w-3.5 h-3.5 text-[#98A2B3] shrink-0" />
-                  <span className={i === segments.length - 2 ? 'text-[#20252D] font-medium truncate' : 'truncate'}>
+                  <span className={i === arr.length - 1 ? 'text-[#20252D] font-medium truncate' : 'truncate'}>
                     {formatSegment(seg)}
                   </span>
                 </React.Fragment>

@@ -12,6 +12,7 @@ import {
   CheckCircle2,
 } from 'lucide-react';
 import { apiRequest } from '../lib/api';
+import { useDebouncedValue } from '../lib/useDebouncedValue';
 import {
   PageHeader,
   KPIStatCard,
@@ -20,21 +21,30 @@ import {
   ErrorState,
   EmptyState,
   PaginationBar,
+  FormField,
 } from '../components/ui/primitives';
 
 // 1. Admin Operations — Support Tickets
 export function AdminOperationsPage() {
+  const qc = useQueryClient();
   const [page, setPage] = useState(1);
+  const [statusFilter, setStatusFilter] = useState('');
+  const [notice, setNotice] = useState<{ kind: 'ok' | 'err'; text: string } | null>(null);
+
   const { data, isLoading, error, refetch } = useQuery({
-    queryKey: ['admin-ops-tickets', page],
-    queryFn: () =>
-      apiRequest<{
+    queryKey: ['admin-ops-tickets', page, statusFilter],
+    queryFn: () => {
+      const qs = new URLSearchParams({ page: String(page), limit: '20' });
+      if (statusFilter) qs.set('status', statusFilter);
+      return apiRequest<{
         rows: Array<{
           id: string;
           ticket_reference: string;
           subject: string;
+          status_code: string;
+          status_name: string;
+          priority_code: string | null;
           support_ticket_priority_id: string;
-          support_ticket_status_id: string;
           created_at: string;
           resolved_at: string | null;
         }>;
@@ -43,7 +53,21 @@ export function AdminOperationsPage() {
         totalPages: number;
         hasPrev: boolean;
         hasMore: boolean;
-      }>(`/admin/operations/tickets?page=${page}&limit=20`),
+      }>(`/admin/operations/tickets?${qs.toString()}`);
+    },
+  });
+
+  const updateStatus = useMutation({
+    mutationFn: ({ id, statusCode }: { id: string; statusCode: 'IN_PROGRESS' | 'RESOLVED' | 'CLOSED' }) =>
+      apiRequest(`/admin/operations/tickets/${id}`, {
+        method: 'PATCH',
+        body: JSON.stringify({ statusCode }),
+      }),
+    onSuccess: (_d, vars) => {
+      qc.invalidateQueries({ queryKey: ['admin-ops-tickets'] });
+      setNotice({ kind: 'ok', text: `Ticket #${vars.id} marked ${vars.statusCode}.` });
+    },
+    onError: (e: Error) => setNotice({ kind: 'err', text: e.message }),
   });
 
   if (isLoading) return <LoadingSkeleton rows={6} />;
@@ -51,38 +75,79 @@ export function AdminOperationsPage() {
 
   const rows = data?.rows ?? [];
   return (
-    <div className="space-y-6">
+    <div className="space-y-5">
       <PageHeader
         title="Operations & Support Tickets"
-        description="Live operational monitoring and ticket queues."
+        description="Live operational monitoring, escalation handling, and ticket resolution."
       />
+      {notice && (
+        <div className={`px-4 py-2 rounded-md text-xs font-medium border ${notice.kind === 'ok' ? 'bg-[#23845B]/10 border-[#23845B]/30 text-[#23845B]' : 'bg-[#C24141]/10 border-[#C24141]/30 text-[#C24141]'}`}>
+          {notice.text}
+        </div>
+      )}
+      <div className="flex items-center gap-3">
+        <select
+          value={statusFilter}
+          onChange={(e) => {
+            setStatusFilter(e.target.value);
+            setPage(1);
+          }}
+          className="px-3 py-2 text-xs bg-white border border-[#E5E7EB] rounded-md"
+        >
+          <option value="">All statuses</option>
+          <option value="OPEN">Open</option>
+          <option value="IN_PROGRESS">In Progress</option>
+          <option value="RESOLVED">Resolved</option>
+          <option value="CLOSED">Closed</option>
+        </select>
+      </div>
       {rows.length === 0 ? (
-        <EmptyState title="No support tickets found" description="All operational queues are clear." icon={<LifeBuoy className="w-6 h-6" />} />
+        <EmptyState title="No support tickets found" description="All operational queues are clear for this filter." icon={<LifeBuoy className="w-6 h-6" />} />
       ) : (
         <div className="bg-white border border-[#E5E7EB] rounded-lg overflow-hidden">
           <div className="overflow-x-auto">
-            <table className="w-full text-sm text-left">
-              <thead className="bg-[#F1F3F5] text-xs font-medium text-[#667085] border-b border-[#E5E7EB]">
+            <table className="w-full text-xs text-left">
+              <thead className="bg-[#F1F3F5] font-medium text-[#667085] border-b border-[#E5E7EB]">
                 <tr>
                   <th className="px-4 py-2.5">Reference</th>
                   <th className="px-4 py-2.5">Subject</th>
                   <th className="px-4 py-2.5">Priority</th>
                   <th className="px-4 py-2.5">Status</th>
                   <th className="px-4 py-2.5">Created</th>
+                  <th className="px-4 py-2.5 text-right">Actions</th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-[#E5E7EB]">
                 {rows.map((t) => (
                   <tr key={t.id} className="hover:bg-[#F7F8FA]">
-                    <td className="px-4 py-3 font-mono text-xs text-[#315C75]">{t.ticket_reference || `#${t.id}`}</td>
+                    <td className="px-4 py-3 font-mono text-[#315C75]">{t.ticket_reference || `#${t.id}`}</td>
                     <td className="px-4 py-3 font-medium text-[#20252D]">{t.subject}</td>
-                    <td className="px-4 py-3 text-xs text-[#667085]">P{t.support_ticket_priority_id}</td>
+                    <td className="px-4 py-3 text-[#667085]">{t.priority_code || `P${t.support_ticket_priority_id}`}</td>
                     <td className="px-4 py-3">
-                      <StatusBadge variant={t.resolved_at ? 'success' : 'warning'}>
-                        {t.resolved_at ? 'RESOLVED' : `STATUS ${t.support_ticket_status_id}`}
+                      <StatusBadge variant={t.status_code === 'RESOLVED' || t.status_code === 'CLOSED' ? 'success' : t.status_code === 'IN_PROGRESS' ? 'info' : 'warning'}>
+                        {t.status_code}
                       </StatusBadge>
                     </td>
-                    <td className="px-4 py-3 text-xs text-[#667085]">{new Date(t.created_at).toLocaleDateString()}</td>
+                    <td className="px-4 py-3 font-mono text-[#667085]">{new Date(t.created_at).toLocaleDateString()}</td>
+                    <td className="px-4 py-3 text-right">
+                      <div className="inline-flex items-center gap-1.5">
+                        {t.status_code === 'OPEN' && (
+                          <button onClick={() => updateStatus.mutate({ id: t.id, statusCode: 'IN_PROGRESS' })} className="px-2 py-1 rounded border border-[#E5E7EB] text-[#315C75] hover:bg-[#315C75]/10">
+                            Start
+                          </button>
+                        )}
+                        {(t.status_code === 'OPEN' || t.status_code === 'IN_PROGRESS') && (
+                          <button onClick={() => updateStatus.mutate({ id: t.id, statusCode: 'RESOLVED' })} className="px-2 py-1 rounded bg-[#23845B]/10 text-[#23845B] hover:bg-[#23845B]/20">
+                            Resolve
+                          </button>
+                        )}
+                        {t.status_code === 'RESOLVED' && (
+                          <button onClick={() => updateStatus.mutate({ id: t.id, statusCode: 'CLOSED' })} className="px-2 py-1 rounded border border-[#E5E7EB] text-[#667085] hover:bg-[#F1F3F5]">
+                            Close
+                          </button>
+                        )}
+                      </div>
+                    </td>
                   </tr>
                 ))}
               </tbody>
@@ -408,16 +473,18 @@ export function OrgEmployeesPage() {
   const qc = useQueryClient();
   const [page, setPage] = useState(1);
   const [search, setSearch] = useState('');
+  const debouncedSearch = useDebouncedValue(search, 300);
   const [roleFilter, setRoleFilter] = useState('');
   const [email, setEmail] = useState('');
   const [roleCode, setRoleCode] = useState<'RECRUITER' | 'HIRING_MANAGER'>('RECRUITER');
   const [notice, setNotice] = useState<{ type: 'ok' | 'err'; msg: string } | null>(null);
+  const hasFilters = Boolean(search.trim() || roleFilter);
 
   const { data, isLoading, error, refetch } = useQuery({
-    queryKey: ['org-employees', page, search, roleFilter],
+    queryKey: ['org-employees', page, debouncedSearch, roleFilter],
     queryFn: () => {
       const qs = new URLSearchParams({ page: String(page), limit: '20' });
-      if (search.trim()) qs.set('search', search.trim());
+      if (debouncedSearch.trim()) qs.set('search', debouncedSearch.trim());
       if (roleFilter) qs.set('role', roleFilter);
       return apiRequest<{
         rows: Array<{ id: string; user_id: string; display_name: string; login_email: string; account_status: string; role_code: string; organisation_name: string | null; valid_from: string }>;
@@ -475,25 +542,38 @@ export function OrgEmployeesPage() {
         </div>
       )}
 
-      <div className="bg-white border border-[#E5E7EB] rounded-lg p-4 flex flex-wrap items-center gap-2 text-xs">
-        <input value={email} onChange={(e) => setEmail(e.target.value)} placeholder="Registered user email to assign..." className="flex-1 min-w-[220px] px-3 py-2 border border-[#E5E7EB] rounded-md" />
-        <select value={roleCode} onChange={(e) => setRoleCode(e.target.value as 'RECRUITER' | 'HIRING_MANAGER')} className="px-3 py-2 border border-[#E5E7EB] rounded-md bg-white">
-          <option value="RECRUITER">Recruiter</option>
-          <option value="HIRING_MANAGER">Hiring Manager</option>
-        </select>
-        <button onClick={() => addEmployee.mutate()} disabled={!email.trim() || addEmployee.isPending} className="px-4 py-2 rounded-md bg-[#315C75] text-white font-medium disabled:opacity-50">
-          {addEmployee.isPending ? 'Assigning...' : 'Add Employee'}
-        </button>
+      <div className="bg-white border border-[#E5E7EB] rounded-lg p-4 space-y-3 text-xs">
+        <div className="font-semibold text-[#20252D]">Add Employee to Organisation</div>
+        <div className="flex flex-wrap items-end gap-3">
+          <FormField label="Registered User Email" htmlFor="emp-email" required className="flex-1 min-w-[220px]">
+            <input id="emp-email" value={email} onChange={(e) => setEmail(e.target.value)} placeholder="e.g., recruiter@company.com" className="w-full px-3 py-2 border border-[#E5E7EB] rounded-md text-[#20252D]" />
+          </FormField>
+          <FormField label="Role to Assign" htmlFor="emp-role">
+            <select id="emp-role" value={roleCode} onChange={(e) => setRoleCode(e.target.value as 'RECRUITER' | 'HIRING_MANAGER')} className="px-3 py-2 border border-[#E5E7EB] rounded-md bg-white text-[#20252D]">
+              <option value="RECRUITER">Recruiter</option>
+              <option value="HIRING_MANAGER">Hiring Manager</option>
+            </select>
+          </FormField>
+          <button onClick={() => addEmployee.mutate()} disabled={!email.trim() || addEmployee.isPending} className="px-4 py-2 rounded-md bg-[#315C75] text-white font-medium disabled:opacity-50 disabled:cursor-not-allowed">
+            {addEmployee.isPending ? 'Assigning...' : 'Add Employee'}
+          </button>
+        </div>
+        {!email.trim() && <p className="text-[11px] text-[#667085]">Enter the email address of an existing Talentra user to assign them a role.</p>}
       </div>
 
       <div className="flex flex-wrap items-center gap-2 text-xs">
-        <input value={search} onChange={(e) => { setSearch(e.target.value); setPage(1); }} placeholder="Search by name or email..." className="px-3 py-2 bg-white border border-[#E5E7EB] rounded-md w-64" />
-        <select value={roleFilter} onChange={(e) => { setRoleFilter(e.target.value); setPage(1); }} className="px-3 py-2 bg-white border border-[#E5E7EB] rounded-md">
+        <input value={search} onChange={(e) => { setSearch(e.target.value); setPage(1); }} aria-label="Search employees by name or email" placeholder="Search by name or email..." className="px-3 py-2 bg-white border border-[#E5E7EB] rounded-md w-64" />
+        <select value={roleFilter} onChange={(e) => { setRoleFilter(e.target.value); setPage(1); }} aria-label="Filter employees by role" className="px-3 py-2 bg-white border border-[#E5E7EB] rounded-md">
           <option value="">All roles</option>
           <option value="ACCOUNT_ADMIN">Account Admin</option>
           <option value="RECRUITER">Recruiter</option>
           <option value="HIRING_MANAGER">Hiring Manager</option>
         </select>
+        {hasFilters && (
+          <button onClick={() => { setSearch(''); setRoleFilter(''); setPage(1); }} className="px-3 py-2 text-xs font-medium text-[#667085] bg-white border border-[#E5E7EB] rounded-md hover:bg-[#F7F8FA]">
+            Clear Filters
+          </button>
+        )}
       </div>
 
       {rows.length === 0 ? (

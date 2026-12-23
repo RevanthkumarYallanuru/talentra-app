@@ -27,6 +27,17 @@ function AuthCard({
   );
 }
 
+const DEV_ROLE_ACCOUNTS = [
+  { role: 'SUPER_ADMIN', label: 'Super Admin', email: 'superadmin@talentra.dev', pw: 'Talentra@Super2026' },
+  { role: 'ADMIN', label: 'Platform Admin', email: 'admin@talentra.dev', pw: 'Talentra@Admin2026' },
+  { role: 'ACCOUNT_ADMIN', label: 'Account Admin', email: 'accountadmin@talentra.dev', pw: 'Talentra@Acct2026' },
+  { role: 'EMPLOYER', label: 'Employer', email: 'employer@talentra.dev', pw: 'Talentra@Emp2026!' },
+  { role: 'RECRUITER', label: 'Recruiter', email: 'recruiter@talentra.dev', pw: 'Talentra@Rec2026!' },
+  { role: 'CONSULTANT', label: 'Consultant', email: 'consultant@talentra.dev', pw: 'Talentra@Cons2026' },
+  { role: 'PLACEMENT_OFFICER', label: 'TPO', email: 'tpo@talentra.dev', pw: 'Talentra@Tpo2026!' },
+  { role: 'CANDIDATE', label: 'Candidate', email: 'candidate@talentra.dev', pw: 'Talentra@Cand2026' },
+];
+
 export function LoginPage() {
   const { login } = useAuth();
   const navigate = useNavigate();
@@ -34,6 +45,7 @@ export function LoginPage() {
   const [password, setPassword] = useState('');
   const [error, setError] = useState<string | null>(null);
   const [submitting, setSubmitting] = useState(false);
+  const [showAccounts, setShowAccounts] = useState(false);
 
   const onSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -98,6 +110,40 @@ export function LoginPage() {
         <Link to="/organisation/onboarding" className="hover:text-[#315C75]">Register Organisation</Link>
         <span>·</span>
         <Link to="/consultancy/onboarding" className="hover:text-[#315C75]">Register Consultancy</Link>
+      </div>
+      <div className="mt-4 pt-3 border-t border-[#E5E7EB]">
+        <button
+          type="button"
+          onClick={() => setShowAccounts((v) => !v)}
+          className="w-full text-[11px] font-medium text-[#315C75] hover:underline flex items-center justify-between"
+        >
+          <span>Role Test Accounts (Local Dev)</span>
+          <span>{showAccounts ? 'Hide' : 'Show'}</span>
+        </button>
+        {showAccounts && (
+          <div className="mt-2.5 grid grid-cols-2 gap-1.5">
+            {DEV_ROLE_ACCOUNTS.map((a) => (
+              <button
+                key={a.role}
+                type="button"
+                onClick={() => {
+                  setEmail(a.email);
+                  setPassword(a.pw);
+                  setError(null);
+                }}
+                className="text-left px-2 py-1.5 rounded border border-[#E5E7EB] hover:border-[#315C75] hover:bg-[#315C75]/5 transition-colors"
+              >
+                <div className="text-[11px] font-semibold text-[#20252D]">{a.label}</div>
+                <div className="text-[10px] text-[#667085] truncate">{a.email}</div>
+              </button>
+            ))}
+          </div>
+        )}
+        <div className="mt-2 text-center">
+          <Link to="/" className="text-[11px] text-[#667085] hover:text-[#315C75]">
+            Continue as Guest (Public Job Portal) →
+          </Link>
+        </div>
       </div>
     </AuthCard>
   );

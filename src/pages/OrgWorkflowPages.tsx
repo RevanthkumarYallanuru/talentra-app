@@ -3,6 +3,8 @@ import { Link } from 'react-router-dom';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { CheckCircle2, XCircle, Building2, Search, UserX } from 'lucide-react';
 import { apiRequest, ApiClientError } from '../lib/api';
+import { useDebouncedValue } from '../lib/useDebouncedValue';
+import { useAuth } from '../context/AuthContext';
 import {
   PageHeader,
   StatusBadge,
@@ -10,6 +12,7 @@ import {
   ErrorState,
   EmptyState,
   PaginationBar,
+  FormField,
 } from '../components/ui/primitives';
 
 interface OrgRow {
@@ -22,6 +25,9 @@ interface OrgRow {
   verification_status: string;
   website_url: string | null;
   created_at: string;
+  registration_masked?: string | null;
+  last_decision_note?: string | null;
+  last_decided_at?: string | null;
 }
 
 export function SuperAdminOrgsPage({
@@ -29,24 +35,39 @@ export function SuperAdminOrgsPage({
   title,
   description,
   canVerify = false,
+  defaultVerification = '',
 }: {
   typeFilter?: 'EMPLOYER' | 'CONSULTANCY';
   title: string;
   description: string;
   canVerify?: boolean;
+  defaultVerification?: string;
 }) {
+  const { user } = useAuth();
   const qc = useQueryClient();
   const [search, setSearch] = useState('');
-  const [verStatus, setVerStatus] = useState<string>('');
+  const debouncedSearch = useDebouncedValue(search, 300);
+  const [verStatus, setVerStatus] = useState<string>(defaultVerification);
+  const [orgStatus, setOrgStatus] = useState<string>('');
+  const [decisionNote, setDecisionNote] = useState<string>('');
   const [page, setPage] = useState(1);
+  const detailPrefix = user?.roleCode === 'SYSTEM_ADMIN' ? '/super-admin' : '/admin';
+  const hasFilters = Boolean(search.trim() || verStatus !== defaultVerification || orgStatus);
+  const clearFilters = () => {
+    setSearch('');
+    setVerStatus(defaultVerification);
+    setOrgStatus('');
+    setPage(1);
+  };
 
   const { data, isLoading, error, refetch } = useQuery({
-    queryKey: ['orgs', typeFilter || 'ALL', verStatus, search, page],
+    queryKey: ['orgs', typeFilter || 'ALL', verStatus, orgStatus, debouncedSearch, page],
     queryFn: () => {
       const qs = new URLSearchParams();
       if (typeFilter) qs.set('type', typeFilter);
       if (verStatus) qs.set('verification', verStatus);
-      if (search.trim()) qs.set('search', search.trim());
+      if (orgStatus) qs.set('status', orgStatus);
+      if (debouncedSearch.trim()) qs.set('search', debouncedSearch.trim());
       qs.set('limit', '25');
       qs.set('page', String(page));
       return apiRequest<{
@@ -66,10 +87,11 @@ export function SuperAdminOrgsPage({
     mutationFn: ({ id, status }: { id: string; status: 'VERIFIED' | 'REJECTED' }) =>
       apiRequest(`/organisations/${id}/verify`, {
         method: 'POST',
-        body: JSON.stringify({ status }),
+        body: JSON.stringify({ status, decisionNote: decisionNote.trim() || undefined }),
       }),
     onSuccess: (_d, vars) => {
       qc.invalidateQueries({ queryKey: ['orgs'] });
+      setDecisionNote('');
       showNotice('ok', `Organisation #${vars.id} marked ${vars.status}.`);
     },
     onError: (e: Error) => showNotice('err', e.message),
@@ -101,32 +123,72 @@ export function SuperAdminOrgsPage({
         </div>
       )}
 
-      <div className="flex flex-wrap items-center gap-3">
-        <div className="relative">
-          <Search className="w-4 h-4 text-[#98A2B3] absolute left-3 top-2.5" />
-          <input
-            value={search}
+      <div className="flex flex-wrap items-end gap-3">
+        <FormField label="Search" htmlFor="org-search">
+          <div className="relative">
+            <Search className="w-4 h-4 text-[#98A2B3] absolute left-3 top-2.5" />
+            <input
+              id="org-search"
+              value={search}
+              onChange={(e) => {
+                setSearch(e.target.value);
+                setPage(1);
+              }}
+              placeholder="Search by organisation name..."
+              className="pl-9 pr-3 py-2 text-xs bg-white border border-[#E5E7EB] rounded-md w-64 focus:outline-none focus:border-[#315C75]"
+            />
+          </div>
+        </FormField>
+        <FormField label="Verification Status" htmlFor="org-ver-status">
+          <select
+            id="org-ver-status"
+            value={verStatus}
             onChange={(e) => {
-              setSearch(e.target.value);
+              setVerStatus(e.target.value);
               setPage(1);
             }}
-            placeholder="Search by organisation name..."
-            className="pl-9 pr-3 py-2 text-xs bg-white border border-[#E5E7EB] rounded-md w-64 focus:outline-none focus:border-[#315C75]"
-          />
-        </div>
-        <select
-          value={verStatus}
-          onChange={(e) => {
-            setVerStatus(e.target.value);
-            setPage(1);
-          }}
-          className="px-3 py-2 text-xs bg-white border border-[#E5E7EB] rounded-md"
-        >
-          <option value="">All verification states</option>
-          <option value="PENDING">Pending</option>
-          <option value="VERIFIED">Verified</option>
-          <option value="REJECTED">Rejected</option>
-        </select>
+            className="px-3 py-2 text-xs bg-white border border-[#E5E7EB] rounded-md"
+          >
+            <option value="">All verification states</option>
+            <option value="PENDING">Pending</option>
+            <option value="VERIFIED">Verified</option>
+            <option value="REJECTED">Rejected</option>
+          </select>
+        </FormField>
+        <FormField label="Account Status" htmlFor="org-acc-status">
+          <select
+            id="org-acc-status"
+            value={orgStatus}
+            onChange={(e) => {
+              setOrgStatus(e.target.value);
+              setPage(1);
+            }}
+            className="px-3 py-2 text-xs bg-white border border-[#E5E7EB] rounded-md"
+          >
+            <option value="">All statuses</option>
+            <option value="ACTIVE">Active</option>
+            <option value="SUSPENDED">Suspended</option>
+          </select>
+        </FormField>
+        {canVerify && (
+          <FormField label="Decision Note (optional)" htmlFor="org-decision-note" hint="Attached when you click Approve or Reject.">
+            <input
+              id="org-decision-note"
+              value={decisionNote}
+              onChange={(e) => setDecisionNote(e.target.value)}
+              placeholder="Reason or verification note..."
+              className="px-3 py-2 text-xs bg-white border border-[#E5E7EB] rounded-md w-72 focus:outline-none focus:border-[#315C75]"
+            />
+          </FormField>
+        )}
+        {hasFilters && (
+          <button
+            onClick={clearFilters}
+            className="px-3 py-2 text-xs font-medium text-[#667085] border border-[#E5E7EB] rounded-md hover:bg-[#F7F8FA]"
+          >
+            Clear Filters
+          </button>
+        )}
       </div>
 
       {isLoading && <LoadingSkeleton rows={6} />}
@@ -153,6 +215,7 @@ export function SuperAdminOrgsPage({
               <tr>
                 <th className="text-left px-4 py-2.5 font-medium">Organisation</th>
                 <th className="text-left px-4 py-2.5 font-medium">Type</th>
+                <th className="text-left px-4 py-2.5 font-medium">Registration (Masked)</th>
                 <th className="text-left px-4 py-2.5 font-medium">Verification</th>
                 <th className="text-left px-4 py-2.5 font-medium">Status</th>
                 {canVerify && <th className="text-right px-4 py-2.5 font-medium">Actions</th>}
@@ -162,12 +225,18 @@ export function SuperAdminOrgsPage({
               {data.data.map((org) => (
                 <tr key={org.id} className="hover:bg-[#F7F8FA]">
                   <td className="px-4 py-3 font-medium text-[#20252D]">
-                    <Link to={`/super-admin/organisations/${org.id}`} className="hover:text-[#315C75] hover:underline">
+                    <Link to={`${detailPrefix}/organisations/${org.id}`} className="hover:text-[#315C75] hover:underline">
                       {org.display_name || org.organisation_name}
                     </Link>
                     <div className="text-[11px] text-[#98A2B3]">ID #{org.id} · Account #{org.account_id}</div>
+                    {org.last_decision_note && (
+                      <div className="text-[11px] text-[#667085] mt-0.5 truncate max-w-xs" title={org.last_decision_note}>
+                        Note: {org.last_decision_note}
+                      </div>
+                    )}
                   </td>
                   <td className="px-4 py-3 text-[#667085]">{org.organisation_type}</td>
+                  <td className="px-4 py-3 font-mono text-[11px] text-[#667085]">{org.registration_masked || '—'}</td>
                   <td className="px-4 py-3">
                     <StatusBadge variant={badgeVariant(org.verification_status)}>
                       {org.verification_status}

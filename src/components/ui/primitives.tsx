@@ -1,5 +1,55 @@
-import React from 'react';
+import React, { useEffect, useRef, useState } from 'react';
+import { HelpCircle } from 'lucide-react';
 import { cn } from '../../lib/api';
+
+export function InfoTip({ term, text }: { term?: string; text: string }) {
+  const [open, setOpen] = useState(false);
+  const wrapRef = useRef<HTMLSpanElement>(null);
+
+  useEffect(() => {
+    if (!open) return;
+    const onDocClick = (e: MouseEvent) => {
+      if (wrapRef.current && !wrapRef.current.contains(e.target as Node)) setOpen(false);
+    };
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') setOpen(false);
+    };
+    document.addEventListener('mousedown', onDocClick);
+    document.addEventListener('keydown', onKey);
+    return () => {
+      document.removeEventListener('mousedown', onDocClick);
+      document.removeEventListener('keydown', onKey);
+    };
+  }, [open]);
+
+  return (
+    <span
+      ref={wrapRef}
+      className="relative inline-flex items-center align-middle"
+      onMouseEnter={() => setOpen(true)}
+      onMouseLeave={() => setOpen(false)}
+    >
+      <button
+        type="button"
+        onClick={() => setOpen((v) => !v)}
+        aria-label={term ? `Explain ${term}` : 'More info'}
+        aria-expanded={open}
+        className="inline-flex items-center justify-center w-4 h-4 rounded-full text-[#475467] hover:text-[#315C75] hover:bg-[#315C75]/10 transition-colors"
+      >
+        <HelpCircle className="w-3.5 h-3.5" />
+      </button>
+      {open && (
+        <span
+          role="tooltip"
+          className="absolute z-50 bottom-full left-1/2 -translate-x-1/2 mb-2 w-64 rounded-lg bg-[#20252D] text-white text-xs leading-relaxed p-2.5 shadow-xl border border-white/10 pointer-events-none"
+        >
+          {term && <span className="block font-semibold text-[#7dd3fc] mb-0.5">{term}</span>}
+          {text}
+        </span>
+      )}
+    </span>
+  );
+}
 
 export function PageHeader({
   title,
@@ -16,7 +66,7 @@ export function PageHeader({
         <h1 className="text-xl font-semibold tracking-tight text-[#20252D]">{title}</h1>
         {description && <p className="text-sm text-[#667085] mt-1">{description}</p>}
       </div>
-      {actions && <div className="flex items-center gap-2 shrink-0">{actions}</div>}
+      {actions && <div className="flex flex-wrap items-center gap-2">{actions}</div>}
     </div>
   );
 }
@@ -25,20 +75,28 @@ export function KPIStatCard({
   label,
   value,
   meta,
+  meaning,
+  infoTip,
   icon,
 }: {
   label: string;
   value: string | number;
   meta?: string;
+  meaning?: string;
+  infoTip?: string;
   icon?: React.ReactNode;
 }) {
   return (
     <div className="bg-white border border-[#E5E7EB] rounded-lg p-4">
       <div className="flex items-center justify-between gap-2">
-        <span className="text-xs font-medium text-[#667085]">{label}</span>
-        {icon && <span className="text-[#98A2B3]">{icon}</span>}
+        <span className="inline-flex items-center gap-1 text-xs font-medium text-[#475467]">
+          {label}
+          {infoTip && <InfoTip term={label} text={infoTip} />}
+        </span>
+        {icon && <span className="text-[#667085] shrink-0">{icon}</span>}
       </div>
       <div className="text-2xl font-semibold text-[#20252D] mt-2 tabular-nums">{value}</div>
+      {meaning && <div className="text-xs text-[#475467] mt-1 leading-snug">{meaning}</div>}
       {meta && <div className="text-xs text-[#667085] mt-1">{meta}</div>}
     </div>
   );
@@ -237,6 +295,44 @@ export function PaginationBar({
           Next →
         </button>
       </div>
+    </div>
+  );
+}
+
+export function FormField({
+  label,
+  htmlFor,
+  required,
+  hint,
+  error,
+  rightLabel,
+  className,
+  children,
+}: {
+  label: string;
+  htmlFor?: string;
+  required?: boolean;
+  hint?: string;
+  error?: string;
+  rightLabel?: React.ReactNode;
+  className?: string;
+  children: React.ReactNode;
+}) {
+  return (
+    <div className={cn('space-y-1', className)}>
+      <div className="flex items-center justify-between gap-2">
+        <label htmlFor={htmlFor} className="block text-xs font-medium text-[#344054]">
+          {label}
+          {required && <span className="text-[#C24141] ml-0.5">*</span>}
+        </label>
+        {rightLabel}
+      </div>
+      {children}
+      {error ? (
+        <p className="text-[11px] text-[#C24141]">{error}</p>
+      ) : hint ? (
+        <p className="text-[11px] text-[#667085]">{hint}</p>
+      ) : null}
     </div>
   );
 }

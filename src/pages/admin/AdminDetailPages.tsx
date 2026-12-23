@@ -3,7 +3,7 @@ import { Link, useParams } from 'react-router-dom';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { ArrowLeft, CheckCircle2, XCircle, Building2, Briefcase, Users, FileText, Globe, AlertCircle } from 'lucide-react';
 import { apiRequest } from '../../lib/api';
-import { PageHeader, KPIStatCard, StatusBadge, LoadingSkeleton, ErrorState } from '../../components/ui/primitives';
+import { PageHeader, KPIStatCard, StatusBadge, LoadingSkeleton, ErrorState, FormField } from '../../components/ui/primitives';
 
 export function AdminOrganisationDetailPage() {
   const { id } = useParams();
@@ -291,23 +291,31 @@ export function AdminUserDetailPage() {
             <div>Last Login: {u.last_login_at ? new Date(u.last_login_at).toLocaleString() : 'Never'}</div>
           </div>
 
-          <div className="pt-3 border-t border-[#E5E7EB] space-y-2">
+          <div className="pt-3 border-t border-[#E5E7EB] space-y-3">
             <h3 className="font-semibold text-[#20252D]">Assign Role</h3>
-            <div className="grid grid-cols-1 sm:grid-cols-3 gap-2">
-              <select value={roleForm.roleCode} onChange={(e) => setRoleForm({ ...roleForm, roleCode: e.target.value })} className="px-2.5 py-1.5 border border-[#E5E7EB] rounded bg-white">
-                {['CANDIDATE', 'GIG_WORKER', 'RECRUITER', 'HIRING_MANAGER', 'ACCOUNT_ADMIN', 'CONSULTANT', 'SUPPORT', 'AUDITOR', 'ANALYST'].map((rc) => (
-                  <option key={rc} value={rc}>{rc}</option>
-                ))}
-              </select>
+            <div className="grid grid-cols-1 sm:grid-cols-3 gap-2 items-start">
+              <FormField label="Role" htmlFor="assign-role-code">
+                <select id="assign-role-code" value={roleForm.roleCode} onChange={(e) => setRoleForm({ ...roleForm, roleCode: e.target.value })} className="w-full px-2.5 py-1.5 border border-[#E5E7EB] rounded bg-white text-[#20252D]">
+                  {['CANDIDATE', 'GIG_WORKER', 'RECRUITER', 'HIRING_MANAGER', 'ACCOUNT_ADMIN', 'CONSULTANT', 'SUPPORT', 'AUDITOR', 'ANALYST'].map((rc) => (
+                    <option key={rc} value={rc}>{rc}</option>
+                  ))}
+                </select>
+              </FormField>
               {['ACCOUNT_ADMIN', 'CONSULTANT'].includes(roleForm.roleCode) && (
-                <input type="number" value={roleForm.accountId} onChange={(e) => setRoleForm({ ...roleForm, accountId: e.target.value })} placeholder="Account ID" className="px-2.5 py-1.5 border border-[#E5E7EB] rounded" />
+                <FormField label="Account ID" htmlFor="assign-account-id" required hint="Required for Account Admin / Consultant">
+                  <input id="assign-account-id" type="number" value={roleForm.accountId} onChange={(e) => setRoleForm({ ...roleForm, accountId: e.target.value })} placeholder="e.g., 7" className="w-full px-2.5 py-1.5 border border-[#E5E7EB] rounded text-[#20252D]" />
+                </FormField>
               )}
               {['RECRUITER', 'HIRING_MANAGER'].includes(roleForm.roleCode) && (
-                <input type="number" value={roleForm.organisationId} onChange={(e) => setRoleForm({ ...roleForm, organisationId: e.target.value })} placeholder="Organisation ID" className="px-2.5 py-1.5 border border-[#E5E7EB] rounded" />
+                <FormField label="Organisation ID" htmlFor="assign-org-id" required hint="Required for Recruiter / Hiring Manager">
+                  <input id="assign-org-id" type="number" value={roleForm.organisationId} onChange={(e) => setRoleForm({ ...roleForm, organisationId: e.target.value })} placeholder="e.g., 7" className="w-full px-2.5 py-1.5 border border-[#E5E7EB] rounded text-[#20252D]" />
+                </FormField>
               )}
-              <button onClick={() => assignRole.mutate()} disabled={assignRole.isPending} className="px-3 py-1.5 rounded bg-[#315C75] text-white font-medium disabled:opacity-50">
-                {assignRole.isPending ? 'Assigning...' : 'Assign Role'}
-              </button>
+              <div className="sm:pt-5">
+                <button onClick={() => assignRole.mutate()} disabled={assignRole.isPending} className="w-full px-3 py-1.5 rounded bg-[#315C75] text-white font-medium disabled:opacity-50">
+                  {assignRole.isPending ? 'Assigning...' : 'Assign Role'}
+                </button>
+              </div>
             </div>
           </div>
         </div>

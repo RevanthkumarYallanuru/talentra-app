@@ -15,7 +15,7 @@ import {
   AlertCircle,
 } from 'lucide-react';
 import { apiRequest } from '../../lib/api';
-import { PageHeader, LoadingSkeleton, ErrorState, StatusBadge } from '../../components/ui/primitives';
+import { PageHeader, LoadingSkeleton, ErrorState, StatusBadge, FormField } from '../../components/ui/primitives';
 
 type SectionKey = 'basic' | 'education' | 'skills' | 'experience' | 'projects' | 'preferences' | 'resume';
 
@@ -296,21 +296,38 @@ export function CandidateProfileStudio() {
               ))}
             </div>
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 pt-3 border-t border-[#E5E7EB] text-xs">
-              <select value={edu.qualificationId} onChange={(e) => setEdu({ ...edu, qualificationId: Number(e.target.value) })} className="px-3 py-2 border border-[#E5E7EB] rounded-md text-[#20252D]">
-                {(l?.qualifications || []).map((q: any) => <option key={q.id} value={q.id}>{q.name}</option>)}
-              </select>
-              <input value={edu.institutionName} onChange={(e) => setEdu({ ...edu, institutionName: e.target.value })} placeholder="Institution / University" className="px-3 py-2 border border-[#E5E7EB] rounded-md text-[#20252D]" />
-              <input value={edu.fieldOfStudy} onChange={(e) => setEdu({ ...edu, fieldOfStudy: e.target.value })} placeholder="Degree & Specialization" className="px-3 py-2 border border-[#E5E7EB] rounded-md text-[#20252D]" />
-              <input value={edu.gradeValue} onChange={(e) => setEdu({ ...edu, gradeValue: e.target.value })} placeholder="CGPA / Percentage" className="px-3 py-2 border border-[#E5E7EB] rounded-md text-[#20252D]" />
-              <input type="date" value={edu.startDate} onChange={(e) => setEdu({ ...edu, startDate: e.target.value })} className="px-3 py-2 border border-[#E5E7EB] rounded-md text-[#20252D]" />
-              <input type="date" value={edu.endDate} disabled={edu.isCurrent} onChange={(e) => setEdu({ ...edu, endDate: e.target.value })} className="px-3 py-2 border border-[#E5E7EB] rounded-md text-[#20252D] disabled:opacity-50" />
+              <FormField label="Qualification" htmlFor="edu-qual">
+                <select id="edu-qual" value={edu.qualificationId} onChange={(e) => setEdu({ ...edu, qualificationId: Number(e.target.value) })} className="w-full px-3 py-2 border border-[#E5E7EB] rounded-md text-[#20252D] bg-white">
+                  {(l?.qualifications || []).map((q: any) => <option key={q.id} value={q.id}>{q.name}</option>)}
+                </select>
+              </FormField>
+              <FormField label="Institution / University" htmlFor="edu-inst" required>
+                <input id="edu-inst" value={edu.institutionName} onChange={(e) => setEdu({ ...edu, institutionName: e.target.value })} placeholder="e.g., Anna University" className="w-full px-3 py-2 border border-[#E5E7EB] rounded-md text-[#20252D]" />
+              </FormField>
+              <FormField label="Degree & Specialization" htmlFor="edu-field" required>
+                <input id="edu-field" value={edu.fieldOfStudy} onChange={(e) => setEdu({ ...edu, fieldOfStudy: e.target.value })} placeholder="e.g., B.E. Computer Science" className="w-full px-3 py-2 border border-[#E5E7EB] rounded-md text-[#20252D]" />
+              </FormField>
+              <FormField label="CGPA / Percentage" htmlFor="edu-grade" hint="Optional">
+                <input id="edu-grade" value={edu.gradeValue} onChange={(e) => setEdu({ ...edu, gradeValue: e.target.value })} placeholder="e.g., 8.6 CGPA or 86%" className="w-full px-3 py-2 border border-[#E5E7EB] rounded-md text-[#20252D]" />
+              </FormField>
+              <FormField label="Start Date" htmlFor="edu-start">
+                <input id="edu-start" type="date" value={edu.startDate} onChange={(e) => setEdu({ ...edu, startDate: e.target.value })} className="w-full px-3 py-2 border border-[#E5E7EB] rounded-md text-[#20252D]" />
+              </FormField>
+              <FormField label="End Date" htmlFor="edu-end" hint={edu.isCurrent ? 'Disabled while currently pursuing' : undefined}>
+                <input id="edu-end" type="date" value={edu.endDate} disabled={edu.isCurrent} onChange={(e) => setEdu({ ...edu, endDate: e.target.value })} className="w-full px-3 py-2 border border-[#E5E7EB] rounded-md text-[#20252D] disabled:opacity-50" />
+              </FormField>
             </div>
             <label className="flex items-center gap-2 text-xs text-[#20252D]">
               <input type="checkbox" checked={edu.isCurrent} onChange={(e) => setEdu({ ...edu, isCurrent: e.target.checked })} /> Currently pursuing
             </label>
-            <button onClick={() => addEdu.mutate()} disabled={!edu.institutionName || !edu.fieldOfStudy} className="px-4 py-2 rounded-md bg-[#315C75] text-white text-xs font-medium disabled:opacity-50">
-              Add Education
-            </button>
+            <div className="flex flex-wrap items-center gap-3">
+              <button onClick={() => addEdu.mutate()} disabled={!edu.institutionName.trim() || !edu.fieldOfStudy.trim()} className="px-4 py-2 rounded-md bg-[#315C75] text-white text-xs font-medium disabled:opacity-50 disabled:cursor-not-allowed">
+                Add Education
+              </button>
+              {(!edu.institutionName.trim() || !edu.fieldOfStudy.trim()) && (
+                <span className="text-[11px] text-[#667085]">Fill in Institution and Degree &amp; Specialization to add.</span>
+              )}
+            </div>
           </div>
         )}
 
@@ -421,18 +438,33 @@ export function CandidateProfileStudio() {
               ))}
             </div>
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 pt-3 border-t border-[#E5E7EB] text-xs">
-              <input value={exp.employerName} onChange={(e) => setExp({ ...exp, employerName: e.target.value })} placeholder="Company name" className="px-3 py-2 border border-[#E5E7EB] rounded-md text-[#20252D]" />
-              <input value={exp.jobTitle} onChange={(e) => setExp({ ...exp, jobTitle: e.target.value })} placeholder="Job title" className="px-3 py-2 border border-[#E5E7EB] rounded-md text-[#20252D]" />
-              <input type="date" value={exp.startDate} onChange={(e) => setExp({ ...exp, startDate: e.target.value })} className="px-3 py-2 border border-[#E5E7EB] rounded-md text-[#20252D]" />
-              <input type="date" value={exp.endDate} disabled={exp.isCurrent} onChange={(e) => setExp({ ...exp, endDate: e.target.value })} className="px-3 py-2 border border-[#E5E7EB] rounded-md text-[#20252D] disabled:opacity-50" />
+              <FormField label="Company Name" htmlFor="exp-company" required>
+                <input id="exp-company" value={exp.employerName} onChange={(e) => setExp({ ...exp, employerName: e.target.value })} placeholder="e.g., Infosys" className="w-full px-3 py-2 border border-[#E5E7EB] rounded-md text-[#20252D]" />
+              </FormField>
+              <FormField label="Job Title" htmlFor="exp-title" required>
+                <input id="exp-title" value={exp.jobTitle} onChange={(e) => setExp({ ...exp, jobTitle: e.target.value })} placeholder="e.g., Software Engineer" className="w-full px-3 py-2 border border-[#E5E7EB] rounded-md text-[#20252D]" />
+              </FormField>
+              <FormField label="Start Date" htmlFor="exp-start">
+                <input id="exp-start" type="date" value={exp.startDate} onChange={(e) => setExp({ ...exp, startDate: e.target.value })} className="w-full px-3 py-2 border border-[#E5E7EB] rounded-md text-[#20252D]" />
+              </FormField>
+              <FormField label="End Date" htmlFor="exp-end" hint={exp.isCurrent ? 'Disabled while currently working here' : undefined}>
+                <input id="exp-end" type="date" value={exp.endDate} disabled={exp.isCurrent} onChange={(e) => setExp({ ...exp, endDate: e.target.value })} className="w-full px-3 py-2 border border-[#E5E7EB] rounded-md text-[#20252D] disabled:opacity-50" />
+              </FormField>
             </div>
-            <textarea value={exp.responsibilities} onChange={(e) => setExp({ ...exp, responsibilities: e.target.value })} rows={3} placeholder="Key responsibilities and achievements..." className="w-full px-3 py-2 border border-[#E5E7EB] rounded-md text-xs text-[#20252D]" />
+            <FormField label="Key Responsibilities & Achievements" htmlFor="exp-resp" hint="Optional">
+              <textarea id="exp-resp" value={exp.responsibilities} onChange={(e) => setExp({ ...exp, responsibilities: e.target.value })} rows={3} placeholder="Key responsibilities and achievements..." className="w-full px-3 py-2 border border-[#E5E7EB] rounded-md text-xs text-[#20252D]" />
+            </FormField>
             <label className="flex items-center gap-2 text-xs text-[#20252D]">
               <input type="checkbox" checked={exp.isCurrent} onChange={(e) => setExp({ ...exp, isCurrent: e.target.checked })} /> Currently working here
             </label>
-            <button onClick={() => addExp.mutate()} disabled={!exp.employerName || !exp.jobTitle} className="px-4 py-2 rounded-md bg-[#315C75] text-white text-xs font-medium disabled:opacity-50">
-              Add Experience
-            </button>
+            <div className="flex flex-wrap items-center gap-3">
+              <button onClick={() => addExp.mutate()} disabled={!exp.employerName.trim() || !exp.jobTitle.trim()} className="px-4 py-2 rounded-md bg-[#315C75] text-white text-xs font-medium disabled:opacity-50 disabled:cursor-not-allowed">
+                Add Experience
+              </button>
+              {(!exp.employerName.trim() || !exp.jobTitle.trim()) && (
+                <span className="text-[11px] text-[#667085]">Fill in Company Name and Job Title to add.</span>
+              )}
+            </div>
           </div>
         )}
 
@@ -457,17 +489,36 @@ export function CandidateProfileStudio() {
               ))}
             </div>
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 pt-3 border-t border-[#E5E7EB] text-xs">
-              <input value={proj.projectTitle} onChange={(e) => setProj({ ...proj, projectTitle: e.target.value })} placeholder="Project title" className="px-3 py-2 border border-[#E5E7EB] rounded-md text-[#20252D]" />
-              <input value={proj.rolePlayed} onChange={(e) => setProj({ ...proj, rolePlayed: e.target.value })} placeholder="Your role" className="px-3 py-2 border border-[#E5E7EB] rounded-md text-[#20252D]" />
-              <input value={proj.projectUrl} onChange={(e) => setProj({ ...proj, projectUrl: e.target.value })} placeholder="https://project-demo.com (optional)" className="px-3 py-2 border border-[#E5E7EB] rounded-md text-[#20252D]" />
-              <input value={proj.repoUrl} onChange={(e) => setProj({ ...proj, repoUrl: e.target.value })} placeholder="https://github.com/user/repo (optional)" className="px-3 py-2 border border-[#E5E7EB] rounded-md text-[#20252D]" />
-              <input type="date" value={proj.startDate} onChange={(e) => setProj({ ...proj, startDate: e.target.value })} className="px-3 py-2 border border-[#E5E7EB] rounded-md text-[#20252D]" />
-              <input type="date" value={proj.endDate} onChange={(e) => setProj({ ...proj, endDate: e.target.value })} className="px-3 py-2 border border-[#E5E7EB] rounded-md text-[#20252D]" />
+              <FormField label="Project Title" htmlFor="proj-title" required>
+                <input id="proj-title" value={proj.projectTitle} onChange={(e) => setProj({ ...proj, projectTitle: e.target.value })} placeholder="e.g., Analytics Dashboard" className="w-full px-3 py-2 border border-[#E5E7EB] rounded-md text-[#20252D]" />
+              </FormField>
+              <FormField label="Your Role" htmlFor="proj-role" required>
+                <input id="proj-role" value={proj.rolePlayed} onChange={(e) => setProj({ ...proj, rolePlayed: e.target.value })} placeholder="e.g., Full-Stack Developer" className="w-full px-3 py-2 border border-[#E5E7EB] rounded-md text-[#20252D]" />
+              </FormField>
+              <FormField label="Live Demo URL" htmlFor="proj-url" hint="Optional">
+                <input id="proj-url" value={proj.projectUrl} onChange={(e) => setProj({ ...proj, projectUrl: e.target.value })} placeholder="https://project-demo.com" className="w-full px-3 py-2 border border-[#E5E7EB] rounded-md text-[#20252D]" />
+              </FormField>
+              <FormField label="Repository URL" htmlFor="proj-repo" hint="Optional">
+                <input id="proj-repo" value={proj.repoUrl} onChange={(e) => setProj({ ...proj, repoUrl: e.target.value })} placeholder="https://github.com/user/repo" className="w-full px-3 py-2 border border-[#E5E7EB] rounded-md text-[#20252D]" />
+              </FormField>
+              <FormField label="Start Date" htmlFor="proj-start">
+                <input id="proj-start" type="date" value={proj.startDate} onChange={(e) => setProj({ ...proj, startDate: e.target.value })} className="w-full px-3 py-2 border border-[#E5E7EB] rounded-md text-[#20252D]" />
+              </FormField>
+              <FormField label="End Date" htmlFor="proj-end">
+                <input id="proj-end" type="date" value={proj.endDate} onChange={(e) => setProj({ ...proj, endDate: e.target.value })} className="w-full px-3 py-2 border border-[#E5E7EB] rounded-md text-[#20252D]" />
+              </FormField>
             </div>
-            <textarea value={proj.description} onChange={(e) => setProj({ ...proj, description: e.target.value })} rows={2} placeholder="Description & technologies used..." className="w-full px-3 py-2 border border-[#E5E7EB] rounded-md text-xs text-[#20252D]" />
-            <button onClick={() => addProj.mutate()} disabled={!proj.projectTitle || !proj.rolePlayed} className="px-4 py-2 rounded-md bg-[#315C75] text-white text-xs font-medium disabled:opacity-50">
-              Add Project
-            </button>
+            <FormField label="Description & Technologies" htmlFor="proj-desc" hint="Optional">
+              <textarea id="proj-desc" value={proj.description} onChange={(e) => setProj({ ...proj, description: e.target.value })} rows={2} placeholder="Describe what you built and the technologies used..." className="w-full px-3 py-2 border border-[#E5E7EB] rounded-md text-xs text-[#20252D]" />
+            </FormField>
+            <div className="flex flex-wrap items-center gap-3">
+              <button onClick={() => addProj.mutate()} disabled={!proj.projectTitle.trim() || !proj.rolePlayed.trim()} className="px-4 py-2 rounded-md bg-[#315C75] text-white text-xs font-medium disabled:opacity-50 disabled:cursor-not-allowed">
+                Add Project
+              </button>
+              {(!proj.projectTitle.trim() || !proj.rolePlayed.trim()) && (
+                <span className="text-[11px] text-[#667085]">Fill in Project Title and Your Role to add.</span>
+              )}
+            </div>
           </div>
         )}
 
@@ -488,12 +539,12 @@ export function CandidateProfileStudio() {
                 </select>
               </label>
               <label className="text-[#667085]">
-                Minimum Expected Salary
-                <input type="number" value={pref.minimumSalary} onChange={(e) => setPref({ ...pref, minimumSalary: e.target.value })} className="mt-1 w-full px-3 py-2 border border-[#E5E7EB] rounded-md text-[#20252D]" />
+                Minimum Expected Salary (USD / year)
+                <input type="number" min={0} value={pref.minimumSalary} onChange={(e) => setPref({ ...pref, minimumSalary: e.target.value })} className="mt-1 w-full px-3 py-2 border border-[#E5E7EB] rounded-md text-[#20252D]" />
               </label>
               <label className="text-[#667085]">
-                Maximum Expected Salary
-                <input type="number" value={pref.maximumSalary} onChange={(e) => setPref({ ...pref, maximumSalary: e.target.value })} className="mt-1 w-full px-3 py-2 border border-[#E5E7EB] rounded-md text-[#20252D]" />
+                Maximum Expected Salary (USD / year)
+                <input type="number" min={0} value={pref.maximumSalary} onChange={(e) => setPref({ ...pref, maximumSalary: e.target.value })} className="mt-1 w-full px-3 py-2 border border-[#E5E7EB] rounded-md text-[#20252D]" />
               </label>
               <label className="text-[#667085]">
                 Notice Period (Days)
@@ -540,12 +591,19 @@ export function CandidateProfileStudio() {
               ))}
             </div>
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 pt-3 border-t border-[#E5E7EB] text-xs">
-              <input value={resumeTitle} onChange={(e) => setResumeTitle(e.target.value)} placeholder="Resume title (e.g., Software Engineer 2026)" className="px-3 py-2 border border-[#E5E7EB] rounded-md text-[#20252D]" />
-              <input type="file" accept=".pdf,.doc,.docx,.txt" onChange={(e) => setResumeFile(e.target.files?.[0] || null)} className="px-3 py-1.5 border border-[#E5E7EB] rounded-md text-[#20252D] bg-white" />
+              <FormField label="Resume Title" htmlFor="resume-title" hint="Helps you pick the right version when applying">
+                <input id="resume-title" value={resumeTitle} onChange={(e) => setResumeTitle(e.target.value)} placeholder="e.g., Software Engineer 2026" className="w-full px-3 py-2 border border-[#E5E7EB] rounded-md text-[#20252D]" />
+              </FormField>
+              <FormField label="Resume File (PDF, DOC, DOCX, TXT · Max 5 MB)" htmlFor="resume-file" required>
+                <input id="resume-file" type="file" accept=".pdf,.doc,.docx,.txt" onChange={(e) => setResumeFile(e.target.files?.[0] || null)} className="w-full px-3 py-1.5 border border-[#E5E7EB] rounded-md text-[#20252D] bg-white" />
+              </FormField>
             </div>
-            <button onClick={() => uploadResume.mutate()} disabled={!resumeFile || uploadResume.isPending} className="px-4 py-2 rounded-md bg-[#315C75] text-white text-xs font-medium disabled:opacity-50">
-              {uploadResume.isPending ? 'Uploading...' : 'Upload Resume (Max 5 MB)'}
-            </button>
+            <div className="flex flex-wrap items-center gap-3">
+              <button onClick={() => uploadResume.mutate()} disabled={!resumeFile || uploadResume.isPending} className="px-4 py-2 rounded-md bg-[#315C75] text-white text-xs font-medium disabled:opacity-50 disabled:cursor-not-allowed">
+                {uploadResume.isPending ? 'Uploading...' : 'Upload Resume (Max 5 MB)'}
+              </button>
+              {!resumeFile && <span className="text-[11px] text-[#667085]">Choose a file above to enable upload.</span>}
+            </div>
           </div>
         )}
       </div>

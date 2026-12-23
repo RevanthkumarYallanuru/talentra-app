@@ -6,7 +6,7 @@ import { Search, Briefcase, CheckCircle2, ArrowLeft, ArrowRight, Building2, Cloc
 import { apiRequest } from '../../lib/api';
 import { useAuth } from '../../context/AuthContext';
 import { PortalLayout } from '../../components/portal/PortalLayout';
-import { PaginationBar, LoadingSkeleton, ErrorState, EmptyState } from '../../components/ui/primitives';
+import { PaginationBar, LoadingSkeleton, ErrorState, EmptyState, FormField } from '../../components/ui/primitives';
 
 interface JobItem {
   id: string;
@@ -291,15 +291,19 @@ export function PublicJobDetailPage() {
                       </button>
                     ) : (
                       <form onSubmit={handleApply} className="space-y-3 text-xs pt-2 border-t border-[#E5E7EB]">
-                        <select value={resumeVersionId} onChange={(e) => setResumeVersionId(e.target.value)} className="w-full px-2.5 py-2 border border-[#E5E7EB] rounded-md">
-                          <option value="">Default / No resume attached</option>
-                          {(profileData?.data?.resumes || []).filter((r) => r.latest_version_id).map((r) => (
-                            <option key={r.id} value={r.latest_version_id!}>
-                              {r.title} (v{r.version_number || 1}){r.is_primary ? ' · Primary' : ''}
-                            </option>
-                          ))}
-                        </select>
-                        <textarea value={coverLetter} onChange={(e) => setCoverLetter(e.target.value)} rows={3} placeholder="Optional cover letter..." className="w-full px-2.5 py-2 border border-[#E5E7EB] rounded-md" />
+                        <FormField label="Select Resume" htmlFor="apply-resume" hint="Choose a resume from your profile, or leave default.">
+                          <select id="apply-resume" value={resumeVersionId} onChange={(e) => setResumeVersionId(e.target.value)} className="w-full px-2.5 py-2 border border-[#E5E7EB] rounded-md bg-white text-[#20252D]">
+                            <option value="">Default / No resume attached</option>
+                            {(profileData?.data?.resumes || []).filter((r) => r.latest_version_id).map((r) => (
+                              <option key={r.id} value={r.latest_version_id!}>
+                                {r.title} (v{r.version_number || 1}){r.is_primary ? ' · Primary' : ''}
+                              </option>
+                            ))}
+                          </select>
+                        </FormField>
+                        <FormField label="Cover Letter" htmlFor="apply-cover" hint="Optional — highlight why you are a good fit.">
+                          <textarea id="apply-cover" value={coverLetter} onChange={(e) => setCoverLetter(e.target.value)} rows={3} placeholder="Write a brief note to the hiring team..." className="w-full px-2.5 py-2 border border-[#E5E7EB] rounded-md text-[#20252D]" />
+                        </FormField>
                         <div className="flex gap-2">
                           <button type="submit" className="flex-1 py-2 rounded-md bg-[#315C75] text-white font-medium">Submit Application</button>
                           <button type="button" onClick={() => setApplyOpen(false)} className="px-3 py-2 rounded-md border border-[#E5E7EB]">Cancel</button>

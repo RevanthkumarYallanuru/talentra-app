@@ -3,6 +3,8 @@ import { Link } from 'react-router-dom';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { Search, ShieldCheck, CreditCard, Users, FileText } from 'lucide-react';
 import { apiRequest } from '../lib/api';
+import { useDebouncedValue } from '../lib/useDebouncedValue';
+import { useAuth } from '../context/AuthContext';
 import {
   PageHeader,
   KPIStatCard,
@@ -11,6 +13,7 @@ import {
   ErrorState,
   EmptyState,
   PaginationBar,
+  FormField,
 } from '../components/ui/primitives';
 
 interface UserRow {
@@ -25,17 +28,29 @@ interface UserRow {
 }
 
 export function SuperAdminUsersPage() {
+  const { user } = useAuth();
+  const canManageUsers = Boolean(user?.permissions?.includes('USER_MANAGE'));
   const qc = useQueryClient();
   const [search, setSearch] = useState('');
+  const debouncedSearch = useDebouncedValue(search, 300);
   const [statusFilter, setStatusFilter] = useState('');
+  const [roleFilter, setRoleFilter] = useState('');
   const [page, setPage] = useState(1);
+  const hasFilters = Boolean(search.trim() || statusFilter || roleFilter);
+  const clearFilters = () => {
+    setSearch('');
+    setStatusFilter('');
+    setRoleFilter('');
+    setPage(1);
+  };
 
   const { data, isLoading, error, refetch } = useQuery({
-    queryKey: ['admin-users', search, statusFilter, page],
+    queryKey: ['admin-users', debouncedSearch, statusFilter, roleFilter, page],
     queryFn: () => {
       const qs = new URLSearchParams({ limit: '25', page: String(page) });
-      if (search.trim()) qs.set('search', search.trim());
+      if (debouncedSearch.trim()) qs.set('search', debouncedSearch.trim());
       if (statusFilter) qs.set('status', statusFilter);
+      if (roleFilter) qs.set('role', roleFilter);
       return apiRequest<{
         data: UserRow[];
         pagination: { page: number; totalCount: number; totalPages: number; hasPrev: boolean; hasMore: boolean };
@@ -74,33 +89,71 @@ export function SuperAdminUsersPage() {
         </div>
       )}
 
-      <div className="flex flex-wrap items-center gap-3">
-        <div className="relative">
-          <Search className="w-4 h-4 text-[#98A2B3] absolute left-3 top-2.5" />
-          <input
-            value={search}
+      <div className="flex flex-wrap items-end gap-3 bg-white border border-[#E5E7EB] rounded-lg p-3.5">
+        <FormField label="Search" htmlFor="admin-users-search">
+          <div className="relative">
+            <Search className="w-4 h-4 text-[#98A2B3] absolute left-3 top-2.5" />
+            <input
+              id="admin-users-search"
+              value={search}
+              onChange={(e) => {
+                setSearch(e.target.value);
+                setPage(1);
+              }}
+              aria-label="Search users by email or display name"
+              placeholder="Search email or display name..."
+              className="pl-9 pr-3 py-2 text-xs bg-white border border-[#E5E7EB] rounded-md w-64 focus:outline-none focus:border-[#315C75]"
+            />
+          </div>
+        </FormField>
+        <FormField label="Status" htmlFor="admin-users-status">
+          <select
+            id="admin-users-status"
+            value={statusFilter}
             onChange={(e) => {
-              setSearch(e.target.value);
+              setStatusFilter(e.target.value);
               setPage(1);
             }}
-            placeholder="Search email or display name..."
-            className="pl-9 pr-3 py-2 text-xs bg-white border border-[#E5E7EB] rounded-md w-64 focus:outline-none focus:border-[#315C75]"
-          />
-        </div>
-        <select
-          value={statusFilter}
-          onChange={(e) => {
-            setStatusFilter(e.target.value);
-            setPage(1);
-          }}
-          className="px-3 py-2 text-xs bg-white border border-[#E5E7EB] rounded-md"
-        >
-          <option value="">All statuses</option>
-          <option value="ACTIVE">Active</option>
-          <option value="PENDING">Pending</option>
-          <option value="SUSPENDED">Suspended</option>
-          <option value="DEACTIVATED">Deactivated</option>
-        </select>
+            aria-label="Filter users by account status"
+            className="px-3 py-2 text-xs bg-white border border-[#E5E7EB] rounded-md"
+          >
+            <option value="">All statuses</option>
+            <option value="ACTIVE">Active</option>
+            <option value="PENDING">Pending</option>
+            <option value="SUSPENDED">Suspended</option>
+            <option value="DEACTIVATED">Deactivated</option>
+          </select>
+        </FormField>
+        <FormField label="Role" htmlFor="admin-users-role">
+          <select
+            id="admin-users-role"
+            value={roleFilter}
+            onChange={(e) => {
+              setRoleFilter(e.target.value);
+              setPage(1);
+            }}
+            className="px-3 py-2 text-xs bg-white border border-[#E5E7EB] rounded-md"
+          >
+            <option value="">All roles</option>
+            <option value="SYSTEM_ADMIN">System Admin</option>
+            <option value="ADMIN">Admin</option>
+            <option value="ACCOUNT_ADMIN">Account Admin</option>
+            <option value="EMPLOYER">Employer</option>
+            <option value="RECRUITER">Recruiter</option>
+            <option value="CONSULTANT">Consultant</option>
+            <option value="PLACEMENT_OFFICER">Placement Officer</option>
+            <option value="CANDIDATE">Candidate</option>
+            <option value="GIG_WORKER">Gig Worker</option>
+          </select>
+        </FormField>
+        {hasFilters && (
+          <button
+            onClick={clearFilters}
+            className="px-3 py-2 text-xs font-medium text-[#667085] border border-[#E5E7EB] rounded-md hover:bg-[#F7F8FA]"
+          >
+            Clear Filters
+          </button>
+        )}
       </div>
 
       {isLoading && <LoadingSkeleton rows={6} />}
@@ -119,16 +172,20 @@ export function SuperAdminUsersPage() {
                   <th className="text-left px-4 py-2.5 font-medium">Roles</th>
                   <th className="text-left px-4 py-2.5 font-medium">Status</th>
                   <th className="text-left px-4 py-2.5 font-medium">Last Login</th>
-                  <th className="text-right px-4 py-2.5 font-medium">Action</th>
+                  {canManageUsers && <th className="text-right px-4 py-2.5 font-medium">Action</th>}
                 </tr>
               </thead>
               <tbody className="divide-y divide-[#E5E7EB]">
                 {data.data.map((u) => (
                   <tr key={u.id} className="hover:bg-[#F7F8FA]">
                     <td className="px-4 py-3 font-medium text-[#20252D]">
-                      <Link to={`/super-admin/users/${u.id}`} className="hover:text-[#315C75] hover:underline">
-                        {u.display_name || u.login_email}
-                      </Link>
+                      {canManageUsers ? (
+                        <Link to={`/super-admin/users/${u.id}`} className="hover:text-[#315C75] hover:underline">
+                          {u.display_name || u.login_email}
+                        </Link>
+                      ) : (
+                        <span>{u.display_name || u.login_email}</span>
+                      )}
                       <div className="text-[11px] text-[#98A2B3] font-mono">#{u.id} · {u.login_email}</div>
                     </td>
                     <td className="px-4 py-3 font-mono text-[11px] text-[#315C75]">{u.roles}</td>
@@ -140,23 +197,25 @@ export function SuperAdminUsersPage() {
                     <td className="px-4 py-3 text-[#667085] font-mono text-[11px]">
                       {u.last_login_at ? new Date(u.last_login_at).toLocaleString() : 'Never'}
                     </td>
-                    <td className="px-4 py-3 text-right">
-                      {u.account_status === 'ACTIVE' ? (
-                        <button
-                          onClick={() => statusMutation.mutate({ id: u.id, statusCode: 'SUSPENDED' })}
-                          className="px-2.5 py-1 rounded text-[11px] font-medium bg-[#C24141]/10 text-[#C24141] hover:bg-[#C24141]/20"
-                        >
-                          Suspend
-                        </button>
-                      ) : (
-                        <button
-                          onClick={() => statusMutation.mutate({ id: u.id, statusCode: 'ACTIVE' })}
-                          className="px-2.5 py-1 rounded text-[11px] font-medium bg-[#23845B]/10 text-[#23845B] hover:bg-[#23845B]/20"
-                        >
-                          Activate
-                        </button>
-                      )}
-                    </td>
+                    {canManageUsers && (
+                      <td className="px-4 py-3 text-right">
+                        {u.account_status === 'ACTIVE' ? (
+                          <button
+                            onClick={() => statusMutation.mutate({ id: u.id, statusCode: 'SUSPENDED' })}
+                            className="px-2.5 py-1 rounded text-[11px] font-medium bg-[#C24141]/10 text-[#C24141] hover:bg-[#C24141]/20"
+                          >
+                            Suspend
+                          </button>
+                        ) : (
+                          <button
+                            onClick={() => statusMutation.mutate({ id: u.id, statusCode: 'ACTIVE' })}
+                            className="px-2.5 py-1 rounded text-[11px] font-medium bg-[#23845B]/10 text-[#23845B] hover:bg-[#23845B]/20"
+                          >
+                            Activate
+                          </button>
+                        )}
+                      </td>
+                    )}
                   </tr>
                 ))}
               </tbody>
