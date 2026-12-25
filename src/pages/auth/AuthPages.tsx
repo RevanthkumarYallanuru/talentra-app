@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import { Link, useNavigate } from 'react-router-dom';
+import { Link, useLocation, useNavigate } from 'react-router-dom';
 import { useAuth } from '../../context/AuthContext';
 import { getHomeRouteForRole } from '../../types/auth';
 import { ApiClientError } from '../../lib/api';
@@ -30,6 +30,7 @@ function AuthCard({
 export function LoginPage() {
   const { login } = useAuth();
   const navigate = useNavigate();
+  const location = useLocation();
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [error, setError] = useState<string | null>(null);
@@ -41,10 +42,13 @@ export function LoginPage() {
     setSubmitting(true);
     try {
       const user = await login(email, password);
+      const fromPath = (location.state as { from?: { pathname?: string } } | null)?.from?.pathname;
       if (user.mustChangePassword) {
         navigate('/change-password', { replace: true });
+      } else if (fromPath && fromPath !== '/login') {
+        navigate(fromPath, { replace: true });
       } else {
-        navigate(getHomeRouteForRole(user.roleCode), { replace: true });
+        navigate(getHomeRouteForRole(user.roleCode, user.organisationType), { replace: true });
       }
     } catch (err) {
       setError(err instanceof ApiClientError ? err.message : 'Unable to sign in. Check API connectivity.');

@@ -33,7 +33,7 @@ export function ProtectedRoute({
   }
 
   if (allowedRoles && !allowedRoles.includes(user.roleCode)) {
-    return <Navigate to={getHomeRouteForRole(user.roleCode)} replace />;
+    return <Navigate to={getHomeRouteForRole(user.roleCode, user.organisationType)} replace />;
   }
 
   return <>{children}</>;

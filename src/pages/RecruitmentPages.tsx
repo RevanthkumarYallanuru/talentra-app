@@ -20,15 +20,19 @@ interface JobRow {
 export function JobsListPage() {
   const qc = useQueryClient();
   const { user } = useAuth();
-  const canCreate = user?.roleCode === 'ACCOUNT_ADMIN' || user?.roleCode === 'SYSTEM_ADMIN';
-  const canManageStatus = canCreate || user?.roleCode === 'RECRUITER';
+  const canCreate = user?.roleCode === 'HIRING_MANAGER' || user?.roleCode === 'SYSTEM_ADMIN';
+  const canManageStatus = canCreate;
 
   const [search, setSearch] = useState('');
   const [page, setPage] = useState(1);
   const [showModal, setShowModal] = useState(false);
   const [assignJobId, setAssignJobId] = useState<string | null>(null);
   const [recEmail, setRecEmail] = useState('');
+  const [qJobId, setQJobId] = useState<string | null>(null);
+  const [qTitle, setQTitle] = useState('');
+  const [qDesc, setQDesc] = useState('');
   const [notice, setNotice] = useState<string | null>(null);
+  const [errMsg, setErrMsg] = useState<string | null>(null);
   const [form, setForm] = useState({
     title: '',
     description: '',
@@ -88,8 +92,41 @@ export function JobsListPage() {
     onSuccess: () => {
       setAssignJobId(null);
       setRecEmail('');
+      setErrMsg(null);
       setNotice('Recruiter assigned to job.');
       setTimeout(() => setNotice(null), 4000);
+    },
+    onError: (e: Error) => {
+      setErrMsg(e.message);
+      setTimeout(() => setErrMsg(null), 5000);
+    },
+  });
+
+  const { data: qData } = useQuery({
+    queryKey: ['job-questionnaires', qJobId],
+    queryFn: () =>
+      apiRequest<{ data: Array<{ id: string; title: string; description: string | null; is_active: boolean }> }>(
+        `/jobs/${qJobId}/questionnaires`
+      ),
+    enabled: Boolean(qJobId),
+  });
+
+  const addQuestionnaire = useMutation({
+    mutationFn: () =>
+      apiRequest(`/jobs/${qJobId}/questionnaires`, {
+        method: 'POST',
+        body: JSON.stringify({ title: qTitle.trim(), description: qDesc.trim() || undefined }),
+      }),
+    onSuccess: () => {
+      qc.invalidateQueries({ queryKey: ['job-questionnaires', qJobId] });
+      setQTitle('');
+      setQDesc('');
+      setNotice('Questionnaire attached to job requirement.');
+      setTimeout(() => setNotice(null), 4000);
+    },
+    onError: (e: Error) => {
+      setErrMsg(e.message);
+      setTimeout(() => setErrMsg(null), 5000);
     },
   });
 
@@ -97,7 +134,13 @@ export function JobsListPage() {
     <div className="space-y-5">
       <PageHeader
         title="Job Requirements"
-        description="Manage and publish job openings for your organisation."
+        description={
+          user?.roleCode === 'ACCOUNT_ADMIN'
+            ? 'Read-only account-level summary of jobs across child organisations. Switch to an Employer role to post or close jobs.'
+            : user?.roleCode === 'RECRUITER'
+              ? 'Jobs inside your active company assignment.'
+              : 'Manage, publish, attach questionnaires, and assign recruiters for your organisation.'
+        }
         actions={
           canCreate ? (
             <button
@@ -111,6 +154,7 @@ export function JobsListPage() {
       />
 
       {notice && <div className="px-4 py-2 rounded-md bg-[#23845B]/10 text-[#23845B] text-xs font-medium">{notice}</div>}
+      {errMsg && <div className="px-4 py-2 rounded-md bg-[#C24141]/10 text-[#C24141] text-xs font-medium">{errMsg}</div>}
 
       {showModal && (
         <div className="bg-white border border-[#E5E7EB] rounded-lg p-5 space-y-3 text-xs">
@@ -182,6 +226,11 @@ export function JobsListPage() {
                     <td className="px-4 py-3 text-right">
                       <div className="inline-flex items-center gap-2">
                         {canCreate && (
+                          <button onClick={() => setQJobId(qJobId === j.id ? null : j.id)} className="text-[#527F83] hover:underline font-medium">
+                            Questionnaires
+                          </button>
+                        )}
+                        {canCreate && (
                           assignJobId === j.id ? (
                             <div className="inline-flex items-center gap-1">
                               <input value={recEmail} onChange={(e) => setRecEmail(e.target.value)} placeholder="recruiter@email" className="px-2 py-0.5 border border-[#E5E7EB] rounded text-[11px] w-36" />
@@ -205,6 +254,33 @@ export function JobsListPage() {
             </tbody>
           </table>
         </div>
+        {canCreate && qJobId && (
+          <div className="bg-white border border-[#E5E7EB] rounded-lg p-5 space-y-3 text-xs">
+            <div className="flex items-center justify-between">
+              <h3 className="text-sm font-semibold text-[#20252D]">Questionnaires for Job #{qJobId}</h3>
+              <button onClick={() => setQJobId(null)} className="text-[#667085] hover:text-[#20252D]">Close</button>
+            </div>
+            {(qData?.data ?? []).length === 0 ? (
+              <p className="text-[#98A2B3]">No questionnaires attached yet.</p>
+            ) : (
+              <ul className="divide-y divide-[#E5E7EB]">
+                {(qData?.data ?? []).map((q) => (
+                  <li key={q.id} className="py-2">
+                    <div className="font-semibold text-[#20252D]">{q.title}</div>
+                    {q.description && <div className="text-[#667085]">{q.description}</div>}
+                  </li>
+                ))}
+              </ul>
+            )}
+            <div className="grid grid-cols-1 sm:grid-cols-3 gap-2 pt-2 border-t border-[#E5E7EB]">
+              <input value={qTitle} onChange={(e) => setQTitle(e.target.value)} placeholder="Questionnaire title *" className="px-3 py-1.5 border border-[#E5E7EB] rounded-md" />
+              <input value={qDesc} onChange={(e) => setQDesc(e.target.value)} placeholder="Prompt / instructions (optional)" className="px-3 py-1.5 border border-[#E5E7EB] rounded-md" />
+              <button onClick={() => addQuestionnaire.mutate()} disabled={qTitle.trim().length < 3 || addQuestionnaire.isPending} className="px-3 py-1.5 rounded-md bg-[#315C75] text-white font-medium disabled:opacity-50">
+                Attach Questionnaire
+              </button>
+            </div>
+          </div>
+        )}
         <PaginationBar
           page={data.pagination.page}
           totalPages={data.pagination.totalPages}
@@ -237,12 +313,16 @@ interface AppRow {
 
 export function ApplicationsPipelinePage({ canTransition = false }: { canTransition?: boolean }) {
   const qc = useQueryClient();
+  const { user } = useAuth();
+  const isEmployerDecisionMaker = user?.roleCode === 'HIRING_MANAGER' || user?.roleCode === 'SYSTEM_ADMIN';
+  const reviewPrefix = user?.roleCode === 'HIRING_MANAGER' ? '/employer/applications' : '/recruiter/applications';
   const [cursorStack, setCursorStack] = useState<Array<number | null>>([null]);
   const [statusFilter, setStatusFilter] = useState('');
   const [search, setSearch] = useState('');
   const [dateFrom, setDateFrom] = useState('');
   const [dateTo, setDateTo] = useState('');
   const [trackingAppId, setTrackingAppId] = useState<string | null>(null);
+  const [stageError, setStageError] = useState<string | null>(null);
   const page = cursorStack.length;
   const cursorId = cursorStack[cursorStack.length - 1];
 
@@ -275,7 +355,14 @@ export function ApplicationsPipelinePage({ canTransition = false }: { canTransit
         method: 'PATCH',
         body: JSON.stringify({ statusCode }),
       }),
-    onSuccess: () => qc.invalidateQueries({ queryKey: ['applications'] }),
+    onSuccess: () => {
+      setStageError(null);
+      qc.invalidateQueries({ queryKey: ['applications'] });
+    },
+    onError: (e: Error) => {
+      setStageError(e.message);
+      setTimeout(() => setStageError(null), 5000);
+    },
   });
 
   const withdrawMutation = useMutation({
@@ -290,8 +377,16 @@ export function ApplicationsPipelinePage({ canTransition = false }: { canTransit
     <div className="space-y-5">
       <PageHeader
         title={canTransition ? 'Applications & Pipeline' : 'My Applications'}
-        description={canTransition ? 'Review applicants, search & filter submissions, transition stages, and schedule interviews.' : 'Track every submitted application and its live status timeline.'}
+        description={
+          canTransition
+            ? isEmployerDecisionMaker
+              ? 'Employer view: screen applicants and make OFFERED / HIRED decisions inside your organisation.'
+              : 'Recruiter view: operational screening (SHORTLISTED, INTERVIEWED, REJECTED) on assigned jobs. Offer & hire decisions belong to the Employer.'
+            : 'Track every submitted application and its live status timeline.'
+        }
       />
+
+      {stageError && <div className="px-4 py-2 rounded-md bg-[#C24141]/10 border border-[#C24141]/30 text-[#C24141] text-xs font-medium">{stageError}</div>}
 
       <div className="flex flex-wrap items-center gap-3">
         <div className="relative flex-1 min-w-[220px] max-w-sm">
@@ -377,7 +472,7 @@ export function ApplicationsPipelinePage({ canTransition = false }: { canTransit
                     <td className="px-4 py-3 font-medium text-[#20252D]">
                       {canTransition ? (
                         <div>
-                          <Link to={`/recruiter/applications/${a.id}`} className="text-[#315C75] hover:underline">
+                          <Link to={`${reviewPrefix}/${a.id}`} className="text-[#315C75] hover:underline">
                             {a.candidate_name}
                           </Link>
                           {a.candidate_email && <div className="text-[11px] text-[#667085] font-normal">{a.candidate_email}</div>}
@@ -411,7 +506,7 @@ export function ApplicationsPipelinePage({ canTransition = false }: { canTransit
                     <td className="px-4 py-3 text-right">
                       {canTransition ? (
                         <div className="inline-flex items-center gap-2">
-                          <Link to={`/recruiter/applications/${a.id}`} className="text-[#315C75] hover:underline font-medium">Review</Link>
+                          <Link to={`${reviewPrefix}/${a.id}`} className="text-[#315C75] hover:underline font-medium">Review</Link>
                           <select
                             defaultValue={a.status_code}
                             onChange={(e) => transitionMutation.mutate({ id: a.id, statusCode: e.target.value })}
@@ -420,8 +515,8 @@ export function ApplicationsPipelinePage({ canTransition = false }: { canTransit
                             <option value="APPLIED">Applied</option>
                             <option value="SHORTLISTED">Shortlisted</option>
                             <option value="INTERVIEWED">Interviewed</option>
-                            <option value="OFFERED">Offered</option>
-                            <option value="HIRED">Hired</option>
+                            {isEmployerDecisionMaker && <option value="OFFERED">Offered (Employer)</option>}
+                            {isEmployerDecisionMaker && <option value="HIRED">Hired (Employer)</option>}
                             <option value="REJECTED">Rejected</option>
                           </select>
                         </div>
@@ -552,6 +647,10 @@ interface ConsultantReqRow {
 
 export function ConsultantRequestsPage() {
   const qc = useQueryClient();
+  const [submitReqId, setSubmitReqId] = useState<string | null>(null);
+  const [candEmail, setCandEmail] = useState('');
+  const [candNote, setCandNote] = useState('');
+  const [notice, setNotice] = useState<{ type: 'ok' | 'err'; msg: string } | null>(null);
   const { data, isLoading, error, refetch } = useQuery({
     queryKey: ['consultant-requests'],
     queryFn: () => apiRequest<{ data: ConsultantReqRow[] }>('/consultant/requests'),
@@ -563,12 +662,44 @@ export function ConsultantRequestsPage() {
         method: 'POST',
         body: JSON.stringify({ decisionCode }),
       }),
-    onSuccess: () => qc.invalidateQueries({ queryKey: ['consultant-requests'] }),
+    onSuccess: (_d, vars) => {
+      qc.invalidateQueries({ queryKey: ['consultant-requests'] });
+      setNotice({ type: 'ok', msg: `Invitation ${vars.decisionCode.toLowerCase()}.` });
+      setTimeout(() => setNotice(null), 4000);
+    },
+    onError: (e: Error) => {
+      setNotice({ type: 'err', msg: e.message });
+      setTimeout(() => setNotice(null), 5000);
+    },
+  });
+
+  const submitCandidate = useMutation({
+    mutationFn: ({ id, candidateEmail, note }: { id: string; candidateEmail: string; note: string }) =>
+      apiRequest(`/consultant/requests/${id}/submissions`, {
+        method: 'POST',
+        body: JSON.stringify({ candidateEmail, note: note || undefined }),
+      }),
+    onSuccess: () => {
+      setSubmitReqId(null);
+      setCandEmail('');
+      setCandNote('');
+      setNotice({ type: 'ok', msg: 'Candidate submitted to employer review queue (verified openness & non-blocked).' });
+      setTimeout(() => setNotice(null), 5000);
+    },
+    onError: (e: Error) => {
+      setNotice({ type: 'err', msg: e.message });
+      setTimeout(() => setNotice(null), 5000);
+    },
   });
 
   return (
     <div className="space-y-5">
-      <PageHeader title="Sourcing Requests & Submissions" description="Review and accept/decline client sourcing requests via fn_record_consultant_decision." />
+      <PageHeader title="Sourcing Requests & Submissions" description="Review eligible invitations (fn_record_consultant_decision) and submit non-blocked registered candidates on accepted requests." />
+      {notice && (
+        <div className={`px-4 py-2 rounded-md text-xs font-medium border ${notice.type === 'ok' ? 'bg-[#23845B]/10 border-[#23845B]/30 text-[#23845B]' : 'bg-[#C24141]/10 border-[#C24141]/30 text-[#C24141]'}`}>
+          {notice.msg}
+        </div>
+      )}
       {isLoading && <LoadingSkeleton rows={4} />}
       {error && <ErrorState message={(error as Error).message} onRetry={() => refetch()} />}
       {data && data.data.length === 0 && (
@@ -582,7 +713,7 @@ export function ConsultantRequestsPage() {
                 <th className="text-left px-4 py-2.5 font-medium">Request</th>
                 <th className="text-left px-4 py-2.5 font-medium">Client</th>
                 <th className="text-left px-4 py-2.5 font-medium">Status</th>
-                <th className="text-right px-4 py-2.5 font-medium">Decision</th>
+                <th className="text-right px-4 py-2.5 font-medium">Decision / Action</th>
               </tr>
             </thead>
             <tbody className="divide-y divide-[#E5E7EB]">
@@ -593,7 +724,7 @@ export function ConsultantRequestsPage() {
                     <div className="text-[11px] text-[#98A2B3]">{r.job_title}</div>
                   </td>
                   <td className="px-4 py-3 text-[#667085]">{r.client_name}</td>
-                  <td className="px-4 py-3"><StatusBadge variant={r.status_code === 'ACCEPTED' ? 'success' : 'warning'}>{r.status_code}</StatusBadge></td>
+                  <td className="px-4 py-3"><StatusBadge variant={r.status_code === 'ACCEPTED' ? 'success' : r.status_code === 'DECLINED' ? 'error' : 'warning'}>{r.status_code}</StatusBadge></td>
                   <td className="px-4 py-3 text-right">
                     {r.status_code === 'PENDING' && (
                       <div className="inline-flex gap-1.5">
@@ -610,6 +741,22 @@ export function ConsultantRequestsPage() {
                           <XCircle className="w-3.5 h-3.5" /> Decline
                         </button>
                       </div>
+                    )}
+                    {r.status_code === 'ACCEPTED' && (
+                      submitReqId === r.id ? (
+                        <div className="inline-flex flex-wrap items-center justify-end gap-1.5">
+                          <input type="email" value={candEmail} onChange={(e) => setCandEmail(e.target.value)} placeholder="candidate@email" className="px-2 py-1 border border-[#E5E7EB] rounded text-[11px] w-40" />
+                          <input value={candNote} onChange={(e) => setCandNote(e.target.value)} placeholder="Referral note" className="px-2 py-1 border border-[#E5E7EB] rounded text-[11px] w-28" />
+                          <button onClick={() => submitCandidate.mutate({ id: r.id, candidateEmail: candEmail, note: candNote })} disabled={!candEmail.trim() || submitCandidate.isPending} className="px-2.5 py-1 rounded bg-[#315C75] text-white text-[11px] font-medium disabled:opacity-50">
+                            Submit
+                          </button>
+                          <button onClick={() => setSubmitReqId(null)} className="text-[#98A2B3] px-1">×</button>
+                        </div>
+                      ) : (
+                        <button onClick={() => setSubmitReqId(r.id)} className="text-[#315C75] hover:underline font-medium">
+                          Submit Candidate
+                        </button>
+                      )
                     )}
                   </td>
                 </tr>
