@@ -96,9 +96,9 @@ export function LiveSuperAdminDashboard() {
           granularity: Granularity;
           kpis: Record<string, string>;
           funnel: Record<string, string>;
-          roles: Array<{ role_code: string; active_users: number }>;
+          roles: Array<{ role_code: string; active_assignments: number }>;
           monthlyFunnel: Array<{ period: string; submitted: string; shortlisted: string; interviews: string; offers: string; hires: string }>;
-          monthlyGrowth: Array<{ period: string; users_registered: string }>;
+          monthlyGrowth: Array<{ period: string; avg_active_users_dau: string }>;
         };
       }>(`/dashboards/super-admin?granularity=${granularity}&dateFrom=${dateFrom}&dateTo=${dateTo}`),
   });
@@ -178,8 +178,8 @@ export function LiveSuperAdminDashboard() {
     labels: monthlyGrowth.map((g) => g.period),
     datasets: [
       {
-        label: 'Active Users (DAU)',
-        data: monthlyGrowth.map((g) => Number(g.users_registered)),
+        label: 'Average daily DAU (by account/role)',
+        data: monthlyGrowth.map((g) => Number(g.avg_active_users_dau)),
         borderColor: '#315C75',
         backgroundColor: 'rgba(49, 92, 117, 0.14)',
         fill: true,
@@ -194,7 +194,7 @@ export function LiveSuperAdminDashboard() {
     labels: roles.map((r) => r.role_code),
     datasets: [
       {
-        data: roles.map((r) => Number(r.active_users)),
+        data: roles.map((r) => Number(r.active_assignments)),
         backgroundColor: PALETTE.slice(0, roles.length),
         borderWidth: 1,
         borderColor: '#FFFFFF',
@@ -266,7 +266,7 @@ export function LiveSuperAdminDashboard() {
 
       {/* Primary KPIs */}
       <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
-        <KPIStatCard label="Registered Users" value={Number(kpis.total_users).toLocaleString()} meta="Active platform identities" icon={<Users className="w-4 h-4" />} />
+        <KPIStatCard label="Registered Users" value={Number(kpis.total_users).toLocaleString()} meta="All non-deleted accounts" icon={<Users className="w-4 h-4" />} />
         <KPIStatCard label="Candidate Profiles" value={Number(kpis.total_candidates).toLocaleString()} meta="Searchable talent pool" icon={<Users className="w-4 h-4" />} />
         <KPIStatCard label="Organisations" value={Number(kpis.total_organisations).toLocaleString()} meta={`${Number(kpis.total_consultancies).toLocaleString()} consultancies`} icon={<Building2 className="w-4 h-4" />} />
         <KPIStatCard label="Job Requirements" value={Number(kpis.total_jobs).toLocaleString()} meta={`${Number(kpis.pending_verifications).toLocaleString()} pending approvals`} icon={<Layers className="w-4 h-4" />} />
@@ -356,9 +356,9 @@ export function LiveSuperAdminDashboard() {
       <div className="grid grid-cols-1 lg:grid-cols-3 gap-4">
         <div className="lg:col-span-2 bg-white border border-[#E5E7EB] rounded-lg p-5">
           <div className="mb-4">
-            <h2 className="text-sm font-semibold text-[#20252D]">Platform User Growth ({granularityLabel})</h2>
+            <h2 className="text-sm font-semibold text-[#20252D]">Platform Activity ({granularityLabel})</h2>
             <p className="text-[11px] text-[#667085]">
-              Platform growth · {dateFrom} to {dateTo} ({monthlyGrowth.length} periods)
+              Average daily active-user counts by account/role segment · {dateFrom} to {dateTo} ({monthlyGrowth.length} periods)
             </p>
           </div>
           <div className="h-64">
@@ -381,7 +381,7 @@ export function LiveSuperAdminDashboard() {
         <div className="bg-white border border-[#E5E7EB] rounded-lg p-5">
           <div className="mb-4">
             <h2 className="text-sm font-semibold text-[#20252D]">Active Role Assignments</h2>
-            <p className="text-[11px] text-[#667085]">Hover segments to inspect exact counts</p>
+            <p className="text-[11px] text-[#667085]">Current, non-revoked assignments only</p>
           </div>
           <div className="h-64">
             <Doughnut

@@ -222,30 +222,38 @@ export function SuperAdminSubscriptionsPage() {
 
       <div className="space-y-2">
         <h3 className="text-sm font-semibold text-[#20252D]">Subscription Plans</h3>
-        <div className="bg-white border border-[#E5E7EB] rounded-lg overflow-x-auto">
-          <table className="w-full text-xs">
-            <thead className="bg-[#F1F3F5] text-[#667085] border-b border-[#E5E7EB]">
-              <tr>
-                <th className="text-left px-4 py-2.5 font-medium">Plan Code</th>
-                <th className="text-left px-4 py-2.5 font-medium">Plan Name</th>
-                <th className="text-left px-4 py-2.5 font-medium">Interval</th>
-                <th className="text-right px-4 py-2.5 font-medium">Price</th>
-                <th className="text-left px-4 py-2.5 font-medium">Status</th>
-              </tr>
-            </thead>
-            <tbody className="divide-y divide-[#E5E7EB]">
-              {data.data.plans.map((p) => (
-                <tr key={p.id}>
-                  <td className="px-4 py-3 font-mono text-[#315C75]">{p.plan_code}</td>
-                  <td className="px-4 py-3 font-medium text-[#20252D]">{p.plan_name}</td>
-                  <td className="px-4 py-3 text-[#667085]">{p.billing_interval}</td>
-                  <td className="px-4 py-3 text-right font-mono">{Number(p.price_amount).toLocaleString()}</td>
-                  <td className="px-4 py-3"><StatusBadge variant={p.is_active ? 'success' : 'neutral'}>{p.is_active ? 'Active' : 'Inactive'}</StatusBadge></td>
+        {data.data.plans.length === 0 ? (
+          <EmptyState
+            title="No subscription plans found"
+            description="Subscription plans will appear here when configured."
+            icon={<CreditCard className="w-7 h-7" />}
+          />
+        ) : (
+          <div className="bg-white border border-[#E5E7EB] rounded-lg overflow-x-auto">
+            <table className="w-full text-xs">
+              <thead className="bg-[#F1F3F5] text-[#667085] border-b border-[#E5E7EB]">
+                <tr>
+                  <th className="text-left px-4 py-2.5 font-medium">Plan Code</th>
+                  <th className="text-left px-4 py-2.5 font-medium">Plan Name</th>
+                  <th className="text-left px-4 py-2.5 font-medium">Interval</th>
+                  <th className="text-right px-4 py-2.5 font-medium">Price</th>
+                  <th className="text-left px-4 py-2.5 font-medium">Status</th>
                 </tr>
-              ))}
-            </tbody>
-          </table>
-        </div>
+              </thead>
+              <tbody className="divide-y divide-[#E5E7EB]">
+                {data.data.plans.map((p) => (
+                  <tr key={p.id}>
+                    <td className="px-4 py-3 font-mono text-[#315C75]">{p.plan_code}</td>
+                    <td className="px-4 py-3 font-medium text-[#20252D]">{p.plan_name}</td>
+                    <td className="px-4 py-3 text-[#667085]">{p.billing_interval}</td>
+                    <td className="px-4 py-3 text-right font-mono">{Number(p.price_amount).toLocaleString()}</td>
+                    <td className="px-4 py-3"><StatusBadge variant={p.is_active ? 'success' : 'neutral'}>{p.is_active ? 'Active' : 'Inactive'}</StatusBadge></td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        )}
       </div>
 
       <div className="space-y-2">
