@@ -1,8 +1,9 @@
 import React, { useState } from 'react';
-import { Link } from 'react-router-dom';
+import { Link, useLocation } from 'react-router-dom';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { CheckCircle2, XCircle, Building2, Search, UserX } from 'lucide-react';
 import { apiRequest, ApiClientError } from '../lib/api';
+import { useAuth } from '../context/AuthContext';
 import {
   PageHeader,
   StatusBadge,
@@ -22,6 +23,8 @@ interface OrgRow {
   verification_status: string;
   website_url: string | null;
   created_at: string;
+  identifier_masked?: string | null;
+  registration_type_code?: string | null;
 }
 
 export function SuperAdminOrgsPage({
@@ -36,6 +39,8 @@ export function SuperAdminOrgsPage({
   canVerify?: boolean;
 }) {
   const qc = useQueryClient();
+  const { user } = useAuth();
+  const orgDetailPrefix = user?.roleCode === 'SYSTEM_ADMIN' ? '/super-admin/organisations' : '/admin/organisations';
   const [search, setSearch] = useState('');
   const [verStatus, setVerStatus] = useState<string>('');
   const [page, setPage] = useState(1);
@@ -153,6 +158,7 @@ export function SuperAdminOrgsPage({
               <tr>
                 <th className="text-left px-4 py-2.5 font-medium">Organisation</th>
                 <th className="text-left px-4 py-2.5 font-medium">Type</th>
+                <th className="text-left px-4 py-2.5 font-medium">Reg ID (Masked)</th>
                 <th className="text-left px-4 py-2.5 font-medium">Verification</th>
                 <th className="text-left px-4 py-2.5 font-medium">Status</th>
                 {canVerify && <th className="text-right px-4 py-2.5 font-medium">Actions</th>}
@@ -162,12 +168,15 @@ export function SuperAdminOrgsPage({
               {data.data.map((org) => (
                 <tr key={org.id} className="hover:bg-[#F7F8FA]">
                   <td className="px-4 py-3 font-medium text-[#20252D]">
-                    <Link to={`/super-admin/organisations/${org.id}`} className="hover:text-[#315C75] hover:underline">
+                    <Link to={`${orgDetailPrefix}/${org.id}`} className="hover:text-[#315C75] hover:underline">
                       {org.display_name || org.organisation_name}
                     </Link>
                     <div className="text-[11px] text-[#98A2B3]">ID #{org.id} · Account #{org.account_id}</div>
                   </td>
                   <td className="px-4 py-3 text-[#667085]">{org.organisation_type}</td>
+                  <td className="px-4 py-3 font-mono text-[#667085]">
+                    {org.identifier_masked ? `${org.registration_type_code || 'REG'}: ${org.identifier_masked}` : '—'}
+                  </td>
                   <td className="px-4 py-3">
                     <StatusBadge variant={badgeVariant(org.verification_status)}>
                       {org.verification_status}
@@ -195,7 +204,7 @@ export function SuperAdminOrgsPage({
                             </button>
                           </>
                         )}
-                        {org.organisation_status === 'ACTIVE' ? (
+                        {user?.roleCode === 'SYSTEM_ADMIN' && (org.organisation_status === 'ACTIVE' ? (
                           <button
                             onClick={() => statusMutation.mutate({ id: org.id, statusCode: 'SUSPENDED' })}
                             disabled={statusMutation.isPending}
@@ -211,7 +220,7 @@ export function SuperAdminOrgsPage({
                           >
                             Activate
                           </button>
-                        )}
+                        ))}
                       </div>
                     </td>
                   )}
@@ -432,12 +441,57 @@ export function OrgRecruitersPage() {
 }
 
 export function LiveOnboardingForm({ type }: { type: 'organisation' | 'consultancy' }) {
+  const { user, loading, refreshUser } = useAuth();
+  const location = useLocation();
   const [name, setName] = useState('');
+  const [displayName, setDisplayName] = useState('');
+  const [contactEmail, setContactEmail] = useState('');
   const [website, setWebsite] = useState('');
   const [description, setDescription] = useState('');
+  const [regType, setRegType] = useState<'COMPANY_NO' | 'TAX_ID' | 'VAT'>('COMPANY_NO');
+  const [regIdentifier, setRegIdentifier] = useState('');
   const [result, setResult] = useState<{ organisationId: number; verificationStatus: string } | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [submitting, setSubmitting] = useState(false);
+
+  if (loading) {
+    return (
+      <div className="min-h-screen bg-[#F7F8FA] flex items-center justify-center px-4 py-12">
+        <div className="w-full max-w-lg bg-white border border-[#E5E7EB] rounded-lg p-7">
+          <LoadingSkeleton rows={4} />
+        </div>
+      </div>
+    );
+  }
+
+  if (!user) {
+    return (
+      <div className="min-h-screen bg-[#F7F8FA] flex items-center justify-center px-4 py-12">
+        <div className="w-full max-w-md bg-white border border-[#E5E7EB] rounded-lg p-7 space-y-4">
+          <div className="text-lg font-semibold text-[#315C75]">Talentra</div>
+          <h1 className="text-xl font-semibold text-[#20252D] capitalize">Sign in to register a {type}</h1>
+          <p className="text-sm text-[#667085]">
+            Talentra links the new {type} account to your signed-in user so you become its authorised owner while Admin reviews verification.
+          </p>
+          <div className="flex gap-2.5 pt-2">
+            <Link
+              to="/login"
+              state={{ from: location }}
+              className="flex-1 text-center py-2 px-4 rounded-md bg-[#315C75] hover:bg-[#274B60] text-white text-sm font-medium"
+            >
+              Sign in
+            </Link>
+            <Link
+              to="/register"
+              className="flex-1 text-center py-2 px-4 rounded-md border border-[#E5E7EB] hover:bg-[#F7F8FA] text-[#20252D] text-sm font-medium"
+            >
+              Create account
+            </Link>
+          </div>
+        </div>
+      </div>
+    );
+  }
 
   const onSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -449,12 +503,17 @@ export function LiveOnboardingForm({ type }: { type: 'organisation' | 'consultan
         {
           method: 'POST',
           body: JSON.stringify({
-            organisationName: name,
+            organisationName: name.trim(),
+            displayName: displayName.trim() || undefined,
+            primaryContactEmail: contactEmail.trim() || undefined,
             websiteUrl: website || undefined,
             description: description || undefined,
+            registrationTypeCode: regType,
+            registrationIdentifier: regIdentifier.trim() || undefined,
           }),
         }
       );
+      await refreshUser();
       setResult(res.data);
     } catch (err) {
       setError(err instanceof ApiClientError ? err.message : 'Submission failed. Please sign in first.');
@@ -467,30 +526,55 @@ export function LiveOnboardingForm({ type }: { type: 'organisation' | 'consultan
     <div className="min-h-screen bg-[#F7F8FA] flex items-center justify-center px-4 py-12">
       <div className="w-full max-w-lg bg-white border border-[#E5E7EB] rounded-lg p-7">
         <div className="text-lg font-semibold text-[#315C75]">Talentra</div>
-        <h1 className="text-xl font-semibold text-[#20252D] mt-2 capitalize">{type} Onboarding</h1>
+        <h1 className="text-xl font-semibold text-[#20252D] mt-2 capitalize">Register your {type}</h1>
         <p className="text-sm text-[#667085] mt-1">
-          Submit details to register your {type} in <code>PENDING</code> verification state.
+          Submit your organisation details for review by Talentra's verification team.
         </p>
+        <ol className="mt-4 space-y-2 rounded-md bg-[#F1F3F5] p-4 text-xs text-[#435466]">
+          <li><strong>1. Account</strong> — Sign in with your own Talentra account.</li>
+          <li><strong>2. Organisation</strong> — Provide your legal and registration details.</li>
+          <li><strong>3. Review</strong> — An Admin reviews the verification request.</li>
+          <li><strong>4. Workspace</strong> — Your account administrator manages seats and billing. Hiring access requires an authorised organisation role.</li>
+        </ol>
 
         {result ? (
-          <div className="mt-5 p-4 rounded-md bg-[#23845B]/10 border border-[#23845B]/25 text-xs text-[#23845B]">
-            Submitted successfully! Organisation #{result.organisationId} is now <strong>{result.verificationStatus}</strong> pending Super Admin approval.
+          <div className="mt-5 p-4 rounded-md bg-[#23845B]/10 border border-[#23845B]/25 text-xs text-[#23845B] space-y-3">
+            <div>
+              Submitted successfully! Organisation #{result.organisationId} is now <strong>{result.verificationStatus}</strong> awaiting Admin verification. Your account and organisation have been created. Keep this reference for follow-up.
+            </div>
+            <Link
+              to={type === 'organisation' ? '/account/overview' : '/consultant/dashboard'}
+              className="inline-block px-3.5 py-1.5 rounded-md bg-[#315C75] text-white font-medium hover:bg-[#274B60]"
+            >
+              Open {type === 'organisation' ? 'Account Console' : 'Consultant Portal'}
+            </Link>
           </div>
         ) : (
           <form onSubmit={onSubmit} className="mt-5 space-y-4">
             {error && (
-              <div className="p-3 rounded-md bg-[#C24141]/10 border border-[#C24141]/25 text-xs text-[#C24141]">
+              <div role="alert" className="p-3 rounded-md bg-[#C24141]/10 border border-[#C24141]/25 text-xs text-[#C24141]">
                 {error}
               </div>
             )}
             <div>
-              <label className="block text-xs font-medium text-[#20252D] mb-1 capitalize">{type} Name</label>
+              <label htmlFor="org-legal-name" className="block text-xs font-medium text-[#20252D] mb-1">Legal organisation name</label>
               <input
-                required
+                id="org-legal-name" required minLength={2} maxLength={180}
                 value={name}
                 onChange={(e) => setName(e.target.value)}
                 className="w-full px-3 py-2 text-sm border border-[#E5E7EB] rounded-md focus:outline-none focus:border-[#315C75]"
               />
+            </div>
+            <div>
+              <label htmlFor="org-display-name" className="block text-xs font-medium text-[#20252D] mb-1">Display name (optional)</label>
+              <input id="org-display-name" value={displayName} onChange={(e) => setDisplayName(e.target.value)} minLength={2} maxLength={180}
+                className="w-full px-3 py-2 text-sm border border-[#E5E7EB] rounded-md focus:outline-none focus:border-[#315C75]" />
+            </div>
+            <div>
+              <label htmlFor="org-contact-email" className="block text-xs font-medium text-[#20252D] mb-1">Account contact email (optional)</label>
+              <input id="org-contact-email" type="email" value={contactEmail} onChange={(e) => setContactEmail(e.target.value)}
+                placeholder="contact@organisation.com" className="w-full px-3 py-2 text-sm border border-[#E5E7EB] rounded-md focus:outline-none focus:border-[#315C75]" />
+              <p className="mt-1 text-xs text-[#667085]">Leave blank to use your signed-in email.</p>
             </div>
             <div>
               <label className="block text-xs font-medium text-[#20252D] mb-1">Website URL (optional)</label>
@@ -502,9 +586,32 @@ export function LiveOnboardingForm({ type }: { type: 'organisation' | 'consultan
                 placeholder="https://example.com"
               />
             </div>
+            <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+              <div>
+                <label htmlFor="org-registration-type" className="block text-xs font-medium text-[#20252D] mb-1">Registration Type</label>
+                <select id="org-registration-type"
+                  value={regType}
+                  onChange={(e) => setRegType(e.target.value as 'COMPANY_NO' | 'TAX_ID' | 'VAT')}
+                  className="w-full px-3 py-2 text-sm border border-[#E5E7EB] rounded-md bg-white"
+                >
+                  <option value="COMPANY_NO">Company No</option>
+                  <option value="TAX_ID">Tax ID</option>
+                  <option value="VAT">VAT</option>
+                </select>
+              </div>
+              <div className="sm:col-span-2">
+                <label htmlFor="org-registration-number" className="block text-xs font-medium text-[#20252D] mb-1">Registration Number (masked on review)</label>
+                <input id="org-registration-number" minLength={4} maxLength={60}
+                  value={regIdentifier}
+                  onChange={(e) => setRegIdentifier(e.target.value)}
+                  placeholder="e.g. CIN / EIN / VAT ID (optional)"
+                  className="w-full px-3 py-2 text-sm border border-[#E5E7EB] rounded-md focus:outline-none focus:border-[#315C75]"
+                />
+              </div>
+            </div>
             <div>
-              <label className="block text-xs font-medium text-[#20252D] mb-1">Description (optional)</label>
-              <textarea
+              <label htmlFor="org-description" className="block text-xs font-medium text-[#20252D] mb-1">Description (optional)</label>
+              <textarea id="org-description" maxLength={1000}
                 rows={3}
                 value={description}
                 onChange={(e) => setDescription(e.target.value)}

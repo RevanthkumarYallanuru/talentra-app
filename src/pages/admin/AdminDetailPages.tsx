@@ -3,10 +3,13 @@ import { Link, useParams } from 'react-router-dom';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { ArrowLeft, CheckCircle2, XCircle, Building2, Briefcase, Users, FileText, Globe, AlertCircle } from 'lucide-react';
 import { apiRequest } from '../../lib/api';
+import { useAuth } from '../../context/AuthContext';
 import { PageHeader, KPIStatCard, StatusBadge, LoadingSkeleton, ErrorState } from '../../components/ui/primitives';
 
 export function AdminOrganisationDetailPage() {
   const { id } = useParams();
+  const { user } = useAuth();
+  const isSuperAdmin = user?.roleCode === 'SYSTEM_ADMIN';
   const qc = useQueryClient();
   const [notice, setNotice] = useState<{ type: 'ok' | 'err'; msg: string } | null>(null);
 
@@ -45,11 +48,13 @@ export function AdminOrganisationDetailPage() {
   const org = data!.data.organisation;
   const stats = data!.data.stats;
   const jobs = data!.data.recentJobs || [];
+  const maskedRegistrations = data!.data.maskedRegistrations || [];
+  const verificationHistory = data!.data.verificationHistory || [];
 
   return (
     <div className="space-y-6">
-      <Link to="/super-admin/organisations" className="inline-flex items-center gap-1.5 text-xs font-medium text-[#667085] hover:text-[#315C75]">
-        <ArrowLeft className="w-3.5 h-3.5" /> Back to Organisations
+      <Link to={isSuperAdmin ? '/super-admin/organisations' : '/admin/approvals'} className="inline-flex items-center gap-1.5 text-xs font-medium text-[#667085] hover:text-[#315C75]">
+        <ArrowLeft className="w-3.5 h-3.5" /> Back to {isSuperAdmin ? 'Organisations' : 'Verification Queue'}
       </Link>
 
       <PageHeader
@@ -75,7 +80,7 @@ export function AdminOrganisationDetailPage() {
                 </button>
               </>
             )}
-            {org.organisation_status === 'ACTIVE' ? (
+            {isSuperAdmin && (org.organisation_status === 'ACTIVE' ? (
               <button
                 onClick={() => setStatus.mutate('SUSPENDED')}
                 disabled={setStatus.isPending}
@@ -91,7 +96,7 @@ export function AdminOrganisationDetailPage() {
               >
                 Activate Organisation
               </button>
-            )}
+            ))}
           </div>
         }
       />
@@ -163,6 +168,50 @@ export function AdminOrganisationDetailPage() {
                 </tbody>
               </table>
             </div>
+          )}
+        </div>
+      </div>
+
+      <div className="grid grid-cols-1 lg:grid-cols-2 gap-4 text-xs">
+        <div className="bg-white border border-[#E5E7EB] rounded-lg p-5">
+          <h2 className="text-sm font-semibold text-[#20252D] mb-2">Masked Registration Evidence</h2>
+          <p className="text-[11px] text-[#667085] mb-3">Served strictly from <code className="bg-[#F1F3F5] px-1 rounded">v_organisation_registration_masked</code> (no raw encrypted IDs exposed).</p>
+          {maskedRegistrations.length === 0 ? (
+            <p className="text-[#98A2B3]">No registration evidence submitted.</p>
+          ) : (
+            <ul className="divide-y divide-[#E5E7EB]">
+              {maskedRegistrations.map((m: any) => (
+                <li key={m.id} className="py-2 flex items-center justify-between">
+                  <span className="font-medium text-[#20252D]">{m.registration_type}</span>
+                  <span className="font-mono text-[#315C75]">{m.identifier_masked}</span>
+                </li>
+              ))}
+            </ul>
+          )}
+        </div>
+
+        <div className="bg-white border border-[#E5E7EB] rounded-lg p-5">
+          <h2 className="text-sm font-semibold text-[#20252D] mb-2">Immutable Verification History</h2>
+          <p className="text-[11px] text-[#667085] mb-3">Recorded via <code className="bg-[#F1F3F5] px-1 rounded">fn_record_verification</code> into append-only <code className="bg-[#F1F3F5] px-1 rounded">organisation_verification</code>.</p>
+          {verificationHistory.length === 0 ? (
+            <p className="text-[#98A2B3]">No verification decisions recorded yet.</p>
+          ) : (
+            <ul className="divide-y divide-[#E5E7EB]">
+              {verificationHistory.map((v: any) => (
+                <li key={v.id} className="py-2 flex items-start justify-between gap-2">
+                  <div>
+                    <StatusBadge variant={v.status_code === 'VERIFIED' ? 'success' : v.status_code === 'REJECTED' ? 'error' : 'warning'}>
+                      {v.status_code}
+                    </StatusBadge>
+                    <div className="text-[11px] text-[#667085] mt-1">{v.decision_note || v.method_code}</div>
+                  </div>
+                  <div className="text-right text-[11px] text-[#98A2B3] shrink-0">
+                    <div>{v.reviewer_name || v.method_code}</div>
+                    <div>{v.decided_at ? new Date(v.decided_at).toLocaleDateString() : '—'}</div>
+                  </div>
+                </li>
+              ))}
+            </ul>
           )}
         </div>
       </div>

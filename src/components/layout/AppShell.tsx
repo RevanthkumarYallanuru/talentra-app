@@ -1,6 +1,6 @@
 import React, { useState } from 'react';
 import { Link, NavLink, useLocation, useNavigate } from 'react-router-dom';
-import { useQuery } from '@tanstack/react-query';
+import { useQuery, useQueryClient } from '@tanstack/react-query';
 import {
   LayoutDashboard,
   Users,
@@ -30,6 +30,9 @@ import {
   Search,
   ChevronRight,
   ChevronDown,
+  GitBranch,
+  Share2,
+  GraduationCap,
 } from 'lucide-react';
 import { useAuth } from '../../context/AuthContext';
 import { getHomeRouteForRole, getRoleDisplayLabel } from '../../types/auth';
@@ -74,24 +77,34 @@ const ROLE_NAV: Record<string, NavItem[]> = {
     { to: '/candidate/settings', label: 'Account Settings', icon: Settings },
   ],
   ACCOUNT_ADMIN: [
-    { to: '/organisation/dashboard', label: 'Dashboard', icon: LayoutDashboard },
-    { to: '/organisation/profile', label: 'Organisation', icon: Building2 },
-    { to: '/organisation/employees', label: 'Employees', icon: Users },
-    { to: '/organisation/recruiters', label: 'Recruiters', icon: UserCheck },
-    { to: '/organisation/jobs', label: 'Jobs', icon: Briefcase },
-    { to: '/organisation/gigs', label: 'Gig Marketplace', icon: Layers },
-    { to: '/organisation/applications', label: 'Applications', icon: FileText },
-    { to: '/organisation/interviews', label: 'Interviews', icon: Calendar },
-    { to: '/organisation/analytics', label: 'Analytics', icon: BarChart3 },
-    { to: '/organisation/settings', label: 'Settings', icon: Settings },
+    { to: '/account/overview', label: 'Account Overview', icon: LayoutDashboard },
+    { to: '/account/organisations', label: 'Child Organisations', icon: GitBranch },
+    { to: '/account/seats', label: 'Licence Seats', icon: Users },
+    { to: '/account/billing', label: 'Billing & Wallet', icon: CreditCard },
+    { to: '/account/jobs', label: 'Jobs (Summary)', icon: Briefcase },
+  ],
+  EMPLOYER: [
+    { to: '/employer/dashboard', label: 'Dashboard', icon: LayoutDashboard },
+    { to: '/employer/jobs', label: 'Job Requirements', icon: Briefcase },
+    { to: '/employer/applications', label: 'Hiring Pipeline', icon: Layers },
+    { to: '/employer/interviews', label: 'Interviews', icon: Calendar },
+    { to: '/employer/recruiters', label: 'Recruiters', icon: UserCheck },
+    { to: '/employer/sourcing', label: 'Consultant Sourcing', icon: Share2 },
+    { to: '/employer/talent-search', label: 'Talent Search', icon: Search },
+    { to: '/employer/gigs', label: 'Gig Marketplace', icon: Activity },
+    { to: '/employer/analytics', label: 'Analytics', icon: BarChart3 },
+  ],
+  TPO: [
+    { to: '/tpo/dashboard', label: 'Placement Dashboard', icon: GraduationCap },
+    { to: '/jobs', label: 'Campus Jobs', icon: Search },
   ],
   RECRUITER: [
     { to: '/recruiter/dashboard', label: 'Dashboard', icon: LayoutDashboard },
-    { to: '/recruiter/jobs', label: 'Jobs', icon: Briefcase },
+    { to: '/recruiter/jobs', label: 'Assigned Jobs', icon: Briefcase },
     { to: '/recruiter/candidates', label: 'Applicants', icon: Users },
-    { to: '/recruiter/pipeline', label: 'Applications', icon: Layers },
+    { to: '/recruiter/pipeline', label: 'Pipeline', icon: Layers },
     { to: '/recruiter/interviews', label: 'Interviews', icon: Calendar },
-    { to: '/recruiter/organisation', label: 'Organisation Profile', icon: Building2 },
+    { to: '/recruiter/talent-search', label: 'Talent Search', icon: Search },
     { to: '/recruiter/notifications', label: 'Notifications', icon: Bell },
     { to: '/recruiter/settings', label: 'Account Settings', icon: Settings },
   ],
@@ -107,31 +120,36 @@ const ROLE_NAV: Record<string, NavItem[]> = {
   ],
 };
 
-function getNavForRole(roleCode: string): NavItem[] {
+function getNavForRole(roleCode: string, organisationType?: string | null): NavItem[] {
   if (roleCode === 'SUPPORT' || roleCode === 'AUDITOR' || roleCode === 'ANALYST') {
     return ROLE_NAV.ADMIN;
   }
-  if (roleCode === 'HIRING_MANAGER') return ROLE_NAV.RECRUITER;
+  if (roleCode === 'HIRING_MANAGER') {
+    return organisationType === 'PUBLIC_SECTOR' ? ROLE_NAV.TPO : ROLE_NAV.EMPLOYER;
+  }
   if (roleCode === 'GIG_WORKER') return ROLE_NAV.CANDIDATE;
   return ROLE_NAV[roleCode] || ROLE_NAV.CANDIDATE;
 }
 
 function getNotificationsRoute(roleCode: string): string {
-  if (roleCode === 'RECRUITER' || roleCode === 'HIRING_MANAGER') return '/recruiter/notifications';
+  if (roleCode === 'RECRUITER') return '/recruiter/notifications';
   return '/candidate/notifications';
 }
 
 function getSettingsRoute(roleCode: string): string {
-  if (roleCode === 'RECRUITER' || roleCode === 'HIRING_MANAGER') return '/recruiter/settings';
-  if (roleCode === 'ACCOUNT_ADMIN') return '/organisation/settings';
+  if (roleCode === 'RECRUITER') return '/recruiter/settings';
+  if (roleCode === 'ACCOUNT_ADMIN') return '/account/billing';
   return '/candidate/settings';
 }
 
-function getProfileRoute(roleCode: string): string {
+function getProfileRoute(roleCode: string, organisationType?: string | null): string {
   if (roleCode === 'CANDIDATE' || roleCode === 'GIG_WORKER') return '/candidate/profile';
-  if (roleCode === 'ACCOUNT_ADMIN') return '/organisation/profile';
+  if (roleCode === 'ACCOUNT_ADMIN') return '/account/overview';
+  if (roleCode === 'HIRING_MANAGER') {
+    return organisationType === 'PUBLIC_SECTOR' ? '/tpo/dashboard' : '/employer/dashboard';
+  }
   if (roleCode === 'CONSULTANT') return '/consultant/profile';
-  return getHomeRouteForRole(roleCode);
+  return getHomeRouteForRole(roleCode, organisationType);
 }
 
 function formatSegment(seg: string): string {
@@ -142,15 +160,16 @@ function formatSegment(seg: string): string {
 }
 
 export function AppShell({ children }: { children: React.ReactNode }) {
-  const { user, logout } = useAuth();
+  const { user, logout, switchRoleContext } = useAuth();
+  const qc = useQueryClient();
   const navigate = useNavigate();
   const location = useLocation();
   const [collapsed, setCollapsed] = useState(false);
   const [mobileOpen, setMobileOpen] = useState(false);
   const [menuOpen, setMenuOpen] = useState(false);
 
-  const navItems = user ? getNavForRole(user.roleCode) : [];
-  const homeRoute = user ? getHomeRouteForRole(user.roleCode) : '/';
+  const navItems = user ? getNavForRole(user.roleCode, user.organisationType) : [];
+  const homeRoute = user ? getHomeRouteForRole(user.roleCode, user.organisationType) : '/';
 
   const { data: unreadData } = useQuery({
     queryKey: ['notifications-unread'],
@@ -290,7 +309,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
             </button>
             <nav aria-label="Breadcrumb" className="flex items-center gap-1.5 text-xs text-[#667085] truncate">
               <Link to={homeRoute} className="hover:text-[#315C75] font-medium shrink-0">
-                {user ? getRoleDisplayLabel(user.roleCode) : 'Workspace'}
+                {user ? getRoleDisplayLabel(user.roleCode, user.organisationType) : 'Workspace'}
               </Link>
               {segments.slice(1).map((seg, i) => (
                 <React.Fragment key={`${seg}-${i}`}>
@@ -338,16 +357,62 @@ export function AppShell({ children }: { children: React.ReactNode }) {
                 {menuOpen && (
                   <>
                     <div className="fixed inset-0 z-10" onClick={() => setMenuOpen(false)} />
-                    <div className="absolute right-0 mt-1.5 w-48 bg-white border border-[#E5E7EB] rounded-lg shadow-md py-1 z-20 text-xs">
+                    <div className="absolute right-0 mt-1.5 w-64 bg-white border border-[#E5E7EB] rounded-lg shadow-md py-1 z-20 text-xs">
                       <Link to={homeRoute} onClick={() => setMenuOpen(false)} className="block px-3 py-2 text-[#20252D] hover:bg-[#F7F8FA]">
                         Dashboard
                       </Link>
-                      <Link to={getProfileRoute(user.roleCode)} onClick={() => setMenuOpen(false)} className="block px-3 py-2 text-[#20252D] hover:bg-[#F7F8FA]">
+                      <Link to={getProfileRoute(user.roleCode, user.organisationType)} onClick={() => setMenuOpen(false)} className="block px-3 py-2 text-[#20252D] hover:bg-[#F7F8FA]">
                         My Profile
                       </Link>
                       <Link to={getSettingsRoute(user.roleCode)} onClick={() => setMenuOpen(false)} className="block px-3 py-2 text-[#20252D] hover:bg-[#F7F8FA]">
                         Account Settings
                       </Link>
+                      {user.roles && user.roles.length > 1 && (
+                        <>
+                          <div className="my-1 border-t border-[#E5E7EB]" />
+                          <div className="px-3 py-1 text-[10px] font-semibold uppercase tracking-wide text-[#98A2B3]">
+                            Switch Role / Scope
+                          </div>
+                          {user.roles.map((r, idx) => {
+                            const isCurrent =
+                              r.roleCode === user.roleCode &&
+                              (r.accountId ?? null) === (user.accountId ?? null) &&
+                              (r.organisationId ?? null) === (user.organisationId ?? null);
+                            const scopeLabel = r.organisationName
+                              ? r.organisationName
+                              : r.accountName
+                                ? r.accountName
+                                : 'Personal / Global';
+                            return (
+                              <button
+                                key={`${r.roleCode}-${r.accountId ?? 'na'}-${r.organisationId ?? 'no'}-${idx}`}
+                                onClick={async () => {
+                                  setMenuOpen(false);
+                                  const nextUser = await switchRoleContext(r);
+                                  qc.clear();
+                                  navigate(
+                                    getHomeRouteForRole(
+                                      nextUser?.roleCode ?? r.roleCode,
+                                      nextUser?.organisationType ?? r.organisationType
+                                    ),
+                                    { replace: true }
+                                  );
+                                }}
+                                className={cn(
+                                  'w-full text-left px-3 py-1.5 hover:bg-[#F7F8FA] flex items-center justify-between gap-2',
+                                  isCurrent ? 'bg-[#315C75]/5 text-[#315C75] font-semibold' : 'text-[#20252D]'
+                                )}
+                              >
+                                <span className="truncate">
+                                  {getRoleDisplayLabel(r.roleCode, r.organisationType)}
+                                  <span className="text-[10px] text-[#667085] font-normal block truncate">{scopeLabel}</span>
+                                </span>
+                                {isCurrent && <span className="text-[10px] text-[#315C75]">Active</span>}
+                              </button>
+                            );
+                          })}
+                        </>
+                      )}
                       <div className="my-1 border-t border-[#E5E7EB]" />
                       <button onClick={handleLogout} className="w-full text-left px-3 py-2 text-[#C24141] hover:bg-[#C24141]/5">
                         Sign out

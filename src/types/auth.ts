@@ -3,8 +3,20 @@ export type PrimaryRole =
   | 'ADMIN'
   | 'CANDIDATE'
   | 'ORGANISATION_ADMIN'
+  | 'EMPLOYER'
   | 'RECRUITER'
-  | 'CONSULTANT';
+  | 'CONSULTANT'
+  | 'TPO';
+
+export interface RoleAssignment {
+  roleCode: string;
+  accountId: number | null;
+  accountName?: string | null;
+  organisationId: number | null;
+  organisationName?: string | null;
+  organisationType?: string | null;
+  verificationStatus?: string | null;
+}
 
 export interface AuthUser {
   sessionId: number;
@@ -12,13 +24,15 @@ export interface AuthUser {
   email: string;
   displayName: string | null;
   roleCode: string;
+  roles?: RoleAssignment[];
   accountId: number | null;
   organisationId: number | null;
+  organisationType?: string | null;
   mustChangePassword: boolean;
   permissions: string[];
 }
 
-export function getHomeRouteForRole(roleCode: string): string {
+export function getHomeRouteForRole(roleCode: string, organisationType?: string | null): string {
   switch (roleCode) {
     case 'SYSTEM_ADMIN':
       return '/super-admin/dashboard';
@@ -27,9 +41,10 @@ export function getHomeRouteForRole(roleCode: string): string {
     case 'ANALYST':
       return '/admin/dashboard';
     case 'ACCOUNT_ADMIN':
-      return '/organisation/dashboard';
-    case 'RECRUITER':
+      return '/account/overview';
     case 'HIRING_MANAGER':
+      return organisationType === 'PUBLIC_SECTOR' ? '/tpo/dashboard' : '/employer/dashboard';
+    case 'RECRUITER':
       return '/recruiter/dashboard';
     case 'CONSULTANT':
       return '/consultant/dashboard';
@@ -40,12 +55,14 @@ export function getHomeRouteForRole(roleCode: string): string {
   }
 }
 
-export function getRoleDisplayLabel(roleCode: string): string {
+export function getRoleDisplayLabel(roleCode: string, organisationType?: string | null): string {
+  if (roleCode === 'HIRING_MANAGER') {
+    return organisationType === 'PUBLIC_SECTOR' ? 'Placement Officer (TPO)' : 'Employer';
+  }
   const labels: Record<string, string> = {
     SYSTEM_ADMIN: 'Super Admin',
-    ACCOUNT_ADMIN: 'Organisation Admin',
+    ACCOUNT_ADMIN: 'Account Admin',
     RECRUITER: 'Recruiter',
-    HIRING_MANAGER: 'Hiring Manager',
     CANDIDATE: 'Candidate',
     GIG_WORKER: 'Gig Worker',
     CONSULTANT: 'Consultant',

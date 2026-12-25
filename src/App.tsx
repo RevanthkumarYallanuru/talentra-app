@@ -15,13 +15,11 @@ import {
 import {
   SuperAdminOrgsPage,
   OrgProfilePage,
-  OrgRecruitersPage,
   LiveOnboardingForm,
 } from './pages/OrgWorkflowPages';
 import {
   LiveSuperAdminDashboard,
   LiveAdminDashboard,
-  LiveOrganisationDashboard,
   LiveRecruiterDashboard,
   LiveConsultantDashboard,
 } from './pages/RoleDashboards';
@@ -43,8 +41,6 @@ import {
   CandidateSkillsPage,
   CandidateLearningPage,
   CandidateAnalyticsPage,
-  OrgEmployeesPage,
-  OrgSettingsPage,
   RecruiterCandidatesPage,
   RecruiterAnalyticsPage,
   ConsultantProfilePage,
@@ -63,6 +59,19 @@ import {
 import { RecruiterApplicantPage } from './pages/recruiter/RecruiterApplicantPage';
 import { AdminOrganisationDetailPage, AdminUserDetailPage } from './pages/admin/AdminDetailPages';
 import { GigMarketplacePage } from './pages/gig/GigMarketplacePage';
+import {
+  AccountOverviewPage,
+  AccountOrganisationsPage,
+  AccountBillingPage,
+  AccountSeatsPage,
+} from './pages/org/AccountConsolePages';
+import {
+  EmployerDashboardPage,
+  EmployerRecruitersPage,
+  EmployerSourcingPage,
+  EmployerTalentSearchPage,
+} from './pages/org/EmployerWorkspacePages';
+import { TpoDashboardPage } from './pages/org/TpoWorkspacePage';
 
 const queryClient = new QueryClient();
 
@@ -129,7 +138,8 @@ export default function App() {
                     <Routes>
                       <Route path="dashboard" element={<LiveAdminDashboard />} />
                       <Route path="users" element={<SuperAdminUsersPage />} />
-                      <Route path="approvals" element={<SuperAdminOrgsPage title="Pending Approvals" description="Organisation and consultancy verification queue." />} />
+                      <Route path="approvals" element={<SuperAdminOrgsPage title="Pending Approvals" description="Organisation and consultancy verification queue (masked registration evidence)." canVerify />} />
+                      <Route path="organisations/:id" element={<AdminOrganisationDetailPage />} />
                       <Route path="operations" element={<AdminOperationsPage />} />
                       <Route path="analytics" element={<AnalyticsPage title="Operational Analytics" description="Scoped administrative hiring funnel trends." />} />
                     </Routes>
@@ -162,34 +172,79 @@ export default function App() {
               }
             />
 
-            {/* Organisation Admin */}
+            {/* Account Admin (account_id scope: billing, licences, seats, child organisations) */}
             <Route
-              path="/organisation/*"
+              path="/account/*"
               element={
-                <ProtectedRoute allowedRoles={['ACCOUNT_ADMIN']}>
+                <ProtectedRoute allowedRoles={['ACCOUNT_ADMIN', 'SYSTEM_ADMIN']}>
                   <AppShell>
                     <Routes>
-                      <Route path="dashboard" element={<LiveOrganisationDashboard />} />
-                      <Route path="profile" element={<OrgProfilePage />} />
-                      <Route path="employees" element={<OrgEmployeesPage />} />
-                      <Route path="recruiters" element={<OrgRecruitersPage />} />
+                      <Route path="overview" element={<AccountOverviewPage />} />
+                      <Route path="organisations" element={<AccountOrganisationsPage />} />
+                      <Route path="seats" element={<AccountSeatsPage />} />
+                      <Route path="billing" element={<AccountBillingPage />} />
                       <Route path="jobs" element={<JobsListPage />} />
-                      <Route path="gigs" element={<GigMarketplacePage />} />
-                      <Route path="applications" element={<ApplicationsPipelinePage canTransition />} />
-                      <Route path="interviews" element={<InterviewsPage />} />
-                      <Route path="analytics" element={<AnalyticsPage title="Organisation Analytics" description="Tenant-scoped hiring funnel and conversion trends." />} />
-                      <Route path="settings" element={<OrgSettingsPage />} />
+                      <Route path="*" element={<Navigate to="/account/overview" replace />} />
                     </Routes>
                   </AppShell>
                 </ProtectedRoute>
               }
             />
 
-            {/* Recruiter */}
+            {/* Employer Workspace (organisation_id scope: jobs, questionnaires, pipeline, recruiters, consultant sourcing) */}
+            <Route
+              path="/employer/*"
+              element={
+                <ProtectedRoute allowedRoles={['HIRING_MANAGER', 'SYSTEM_ADMIN']}>
+                  <AppShell>
+                    <Routes>
+                      <Route path="dashboard" element={<EmployerDashboardPage />} />
+                      <Route path="jobs" element={<JobsListPage />} />
+                      <Route path="applications" element={<ApplicationsPipelinePage canTransition />} />
+                      <Route path="applications/:id" element={<RecruiterApplicantPage />} />
+                      <Route path="interviews" element={<InterviewsPage />} />
+                      <Route path="recruiters" element={<EmployerRecruitersPage />} />
+                      <Route path="sourcing" element={<EmployerSourcingPage />} />
+                      <Route path="talent-search" element={<EmployerTalentSearchPage />} />
+                      <Route path="gigs" element={<GigMarketplacePage />} />
+                      <Route path="analytics" element={<AnalyticsPage title="Organisation Analytics" description="Tenant-scoped hiring funnel and conversion trends." />} />
+                      <Route path="*" element={<Navigate to="/employer/dashboard" replace />} />
+                    </Routes>
+                  </AppShell>
+                </ProtectedRoute>
+              }
+            />
+
+            {/* Placement Officer (TPO — Institutional PUBLIC_SECTOR scope, aggregate tracking) */}
+            <Route
+              path="/tpo/*"
+              element={
+                <ProtectedRoute allowedRoles={['HIRING_MANAGER', 'SYSTEM_ADMIN']}>
+                  <AppShell>
+                    <Routes>
+                      <Route path="dashboard" element={<TpoDashboardPage />} />
+                      <Route path="*" element={<Navigate to="/tpo/dashboard" replace />} />
+                    </Routes>
+                  </AppShell>
+                </ProtectedRoute>
+              }
+            />
+
+            {/* Legacy Organisation URLs redirect cleanly to separated Account Console */}
+            <Route
+              path="/organisation/*"
+              element={
+                <ProtectedRoute allowedRoles={['ACCOUNT_ADMIN', 'SYSTEM_ADMIN']}>
+                  <Navigate to="/account/overview" replace />
+                </ProtectedRoute>
+              }
+            />
+
+            {/* Recruiter (strictly active org + assigned job requirements) */}
             <Route
               path="/recruiter/*"
               element={
-                <ProtectedRoute allowedRoles={['RECRUITER', 'HIRING_MANAGER']}>
+                <ProtectedRoute allowedRoles={['RECRUITER', 'SYSTEM_ADMIN']}>
                   <AppShell>
                     <Routes>
                       <Route path="dashboard" element={<LiveRecruiterDashboard />} />
@@ -198,6 +253,7 @@ export default function App() {
                       <Route path="pipeline" element={<ApplicationsPipelinePage canTransition />} />
                       <Route path="applications/:id" element={<RecruiterApplicantPage />} />
                       <Route path="interviews" element={<InterviewsPage />} />
+                      <Route path="talent-search" element={<EmployerTalentSearchPage />} />
                       <Route path="organisation" element={<OrgProfilePage />} />
                       <Route path="notifications" element={<NotificationsPage />} />
                       <Route path="analytics" element={<RecruiterAnalyticsPage />} />

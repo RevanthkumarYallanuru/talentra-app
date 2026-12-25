@@ -1,14 +1,15 @@
 import React, { createContext, useContext, useEffect, useState, useCallback } from 'react';
-import { apiRequest, ApiClientError } from '../lib/api';
-import type { AuthUser } from '../types/auth';
+import { apiRequest, ApiClientError, setActiveScope, clearActiveScope } from '../lib/api';
+import type { AuthUser, RoleAssignment } from '../types/auth';
 
 interface AuthContextValue {
   user: AuthUser | null;
   loading: boolean;
-  refreshUser: () => Promise<void>;
+  refreshUser: () => Promise<AuthUser | null>;
   login: (email: string, password: string) => Promise<AuthUser>;
   register: (email: string, password: string, displayName: string) => Promise<void>;
   changePassword: (currentPassword: string, newPassword: string) => Promise<void>;
+  switchRoleContext: (assignment: RoleAssignment) => Promise<AuthUser | null>;
   logout: () => Promise<void>;
 }
 
@@ -22,12 +23,15 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     try {
       const res = await apiRequest<{ user: AuthUser }>('/auth/me');
       setUser(res.user);
+      return res.user;
     } catch (err) {
       if (err instanceof ApiClientError && err.status === 401) {
+        clearActiveScope();
         setUser(null);
       } else {
         setUser(null);
       }
+      return null;
     } finally {
       setLoading(false);
     }
@@ -38,6 +42,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   }, [refreshUser]);
 
   const login = useCallback(async (email: string, password: string) => {
+    clearActiveScope();
     const res = await apiRequest<{ user: AuthUser }>('/auth/login', {
       method: 'POST',
       body: JSON.stringify({ email, password }),
@@ -64,17 +69,30 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     [refreshUser]
   );
 
+  const switchRoleContext = useCallback(
+    async (assignment: RoleAssignment) => {
+      setActiveScope({
+        roleCode: assignment.roleCode,
+        accountId: assignment.accountId,
+        organisationId: assignment.organisationId,
+      });
+      return refreshUser();
+    },
+    [refreshUser]
+  );
+
   const logout = useCallback(async () => {
     try {
       await apiRequest('/auth/logout', { method: 'POST' });
     } finally {
+      clearActiveScope();
       setUser(null);
     }
   }, []);
 
   return (
     <AuthContext.Provider
-      value={{ user, loading, refreshUser, login, register, changePassword, logout }}
+      value={{ user, loading, refreshUser, login, register, changePassword, switchRoleContext, logout }}
     >
       {children}
     </AuthContext.Provider>

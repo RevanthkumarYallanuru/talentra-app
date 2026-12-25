@@ -114,7 +114,7 @@ export function PublicCompaniesPage() {
                           {String(org.verification_status_id) === '1' && <CheckCircle2 className="w-3.5 h-3.5 text-[#23845B] shrink-0" />}
                         </h2>
                         <p className="text-[11px] text-[#667085] mt-0.5">
-                          {String(org.organisation_type_id) === '3' ? 'Consultancy' : 'Employer Organisation'}
+                          {['2', '3'].includes(String(org.organisation_type_id)) ? 'Consultancy' : 'Employer Organisation'}
                         </p>
                       </div>
                     </div>
